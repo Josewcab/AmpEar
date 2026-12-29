@@ -31,6 +31,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": false,
     "targets": "all",
     "category": "Music",
     "shortDescription": "Reproductor de escritorio ultraligero con estética retro de los 2000 y skins CSS personalizables (ver skins/SKINS_GUIDE.md).",
@@ -59,6 +60,14 @@
     },
     "macOS": {
       "minimumSystemVersion": "10.15"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/Josewcab/AmpEar/releases/latest/download/latest.json"
+      ],
+      "pubkey": ""
     }
   }
 }

@@ -28,7 +28,8 @@ use std::sync::{Arc, RwLock};
 use std::time::Instant;
 use storage::{ProjectDirs, SavedState, SkinInfo, DEFAULT_UI_SCALE};
 use tauri::{LogicalSize, Manager, PhysicalPosition, State};
-use updater::{YtdlpUpdateInfo, YtdlpUpdateResult};
+use tauri_plugin_updater::UpdaterExt;
+use updater::{AppUpdateInfo, JsRuntimeInstallResult, YtdlpUpdateInfo, YtdlpUpdateResult};
 use youtube::{SearchCache, SearchCancellation, SearchResultItem};
 use ytdlp::{ResolvedAudio, TrackItem};
 
@@ -38,6 +39,7 @@ struct AppState {
     perf: PerfLogger,
     ytdlp_bin: RwLock<Option<PathBuf>>,
     ytdlp_version: RwLock<String>,
+    js_runtime: RwLock<Option<(String, PathBuf)>>,
     search_cache: SearchCache,
     search_cancel: Arc<SearchCancellation>,
     media_controls: Arc<OsMediaControls>,
@@ -50,6 +52,14 @@ impl AppState {
             .ok()
             .and_then(|g| g.clone())
             .or_else(|| self.dirs.ytdlp_bin.clone())
+    }
+
+    fn current_js_runtime(&self) -> Option<(String, PathBuf)> {
+        self.js_runtime
+            .read()
+            .ok()
+            .and_then(|g| g.clone())
+            .or_else(|| self.dirs.js_runtime.clone())
     }
 }
 
@@ -120,8 +130,7 @@ fn build_anonymous_diagnostic(
         .map(|v| v.clone())
         .unwrap_or_else(|_| "unknown".to_string());
     let js_tag = state
-        .dirs
-        .js_runtime
+        .current_js_runtime()
         .as_ref()
         .map(|(k, _)| format!("local:{}", k))
         .unwrap_or_else(|| "none".to_string());
@@ -264,6 +273,141 @@ async fn update_ytdlp(state: State<'_, AppState>) -> Result<YtdlpUpdateResult, S
 }
 
 #[tauri::command]
+async fn install_js_runtime(state: State<'_, AppState>) -> Result<JsRuntimeInstallResult, String> {
+    let result =
+        updater::install_official_js_runtime(&state.dirs.js_runtime_update_dir, &state.perf)
+            .await?;
+    if let Ok(mut js_guard) = state.js_runtime.write() {
+        *js_guard = Some((result.kind.clone(), result.installed_path.clone()));
+    }
+    Ok(result)
+}
+
+#[tauri::command]
+async fn check_app_update(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<AppUpdateInfo, String> {
+    let is_portable = state.dirs.is_portable;
+    let supports_auto = !cfg!(debug_assertions)
+        && !is_portable
+        && cfg!(any(target_os = "windows", target_os = "linux"));
+
+    if supports_auto {
+        if let Ok(updater) = app.updater() {
+            if let Ok(maybe_update) = updater.check().await {
+                if let Some(update) = maybe_update {
+                    let latest = update.version.trim_start_matches('v').to_string();
+                    let notes = update
+                        .body
+                        .unwrap_or_default()
+                        .trim()
+                        .chars()
+                        .take(400)
+                        .collect();
+                    state.perf.log(
+                        "app.update.check_native",
+                        &format!(
+                            "current={} latest={} available=true",
+                            env!("CARGO_PKG_VERSION"),
+                            latest
+                        ),
+                    );
+                    return Ok(AppUpdateInfo {
+                        current_version: env!("CARGO_PKG_VERSION").to_string(),
+                        latest_version: latest,
+                        update_available: true,
+                        can_auto_install: true,
+                        is_portable,
+                        release_url: "https://github.com/Josewcab/AmpEar/releases/latest"
+                            .to_string(),
+                        notes,
+                    });
+                } else {
+                    return Ok(AppUpdateInfo {
+                        current_version: env!("CARGO_PKG_VERSION").to_string(),
+                        latest_version: env!("CARGO_PKG_VERSION").to_string(),
+                        update_available: false,
+                        can_auto_install: true,
+                        is_portable,
+                        release_url: "https://github.com/Josewcab/AmpEar/releases".to_string(),
+                        notes: String::new(),
+                    });
+                }
+            }
+        }
+    }
+
+    updater::check_official_app_release_fallback(is_portable, &state.perf).await
+}
+
+#[tauri::command]
+async fn install_app_update(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    if state.dirs.is_portable {
+        return Err(
+            "La versión portable se actualiza descargando el archivo ZIP oficial (tus carpetas data/ y media/ no se borran)."
+                .to_string(),
+        );
+    }
+    let updater = app
+        .updater()
+        .map_err(|e| format!("Auto-actualizador no disponible en esta compilación: {}", e))?;
+    let Some(update) = updater
+        .check()
+        .await
+        .map_err(|e| format!("No se pudo comprobar la actualización firmada: {}", e))?
+    else {
+        return Err("AmpEar ya está en la última versión.".to_string());
+    };
+    state
+        .perf
+        .log("app.update.install_start", &format!("target={}", update.version));
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|e| format!("No se pudo instalar la actualización de AmpEar: {}", e))?;
+    app.restart();
+}
+
+#[tauri::command]
+fn open_official_release_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("https://github.com/Josewcab/AmpEar/releases") {
+        return Err("URL de descarga fuera del repositorio oficial de AmpEar.".to_string());
+    }
+    let parsed = url::Url::parse(trimmed).map_err(|_| "URL de release no válida.".to_string())?;
+    if parsed.scheme() != "https" || parsed.host_str() != Some("github.com") {
+        return Err("URL de release no permitida.".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("rundll32.exe")
+            .args(["url.dll,FileProtocolHandler", parsed.as_str()])
+            .spawn()
+            .map_err(|e| format!("No se pudo abrir el navegador: {}", e))?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(parsed.as_str())
+            .spawn()
+            .map_err(|e| format!("No se pudo abrir el navegador: {}", e))?;
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(parsed.as_str())
+            .spawn()
+            .map_err(|e| format!("No se pudo abrir el navegador: {}", e))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn log_perf_event(state: State<'_, AppState>, stage: String, detail: String) {
     let safe_stage: String = stage
         .chars()
@@ -293,7 +437,7 @@ async fn search_youtube(
     let proxy = state.proxy.clone();
     let perf = state.perf.clone();
     let ytdlp_bin = state.current_ytdlp_bin();
-    let js_runtime = state.dirs.js_runtime.clone();
+    let js_runtime = state.current_js_runtime();
     let q_for_task = clean_query.clone();
 
     let search_fut = async move {
@@ -460,6 +604,7 @@ async fn discover_related(
     }
 
     let ytdlp_bin = state.current_ytdlp_bin();
+    let js_runtime = state.current_js_runtime();
     ytdlp::fetch_related_fallback(
         &seed_video_id,
         seed_duration,
@@ -467,7 +612,7 @@ async fn discover_related(
         &exclude_titles,
         target_limit,
         ytdlp_bin.as_deref(),
-        state.dirs.js_runtime.as_ref(),
+        js_runtime.as_ref(),
         &state.perf,
     )
     .await
@@ -510,10 +655,11 @@ async fn resolve_playlist(
 
     // Standard extraction via yt-dlp (reuses pre-resolved stream for single videos)
     let ytdlp_bin = state.current_ytdlp_bin();
+    let js_runtime = state.current_js_runtime();
     let extracted = ytdlp::resolve_playlist(
         &url,
         ytdlp_bin.as_deref(),
-        state.dirs.js_runtime.as_ref(),
+        js_runtime.as_ref(),
         &state.perf,
     )
     .await
@@ -617,10 +763,11 @@ async fn prepare_track(
                     tokio::time::sleep(std::time::Duration::from_millis(250)).await;
                 }
 
+                let js_runtime = state.current_js_runtime();
                 let candidates = match ytdlp::resolve_audio_candidates_for_profile(
                     &track.target,
                     ytdlp_bin.as_deref(),
-                    state.dirs.js_runtime.as_ref(),
+                    js_runtime.as_ref(),
                     &state.perf,
                     profile,
                 )
@@ -1012,6 +1159,7 @@ fn export_playlist_file(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let dirs = storage::resolve_project_dirs(app.handle())
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
@@ -1037,6 +1185,7 @@ pub fn run() {
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
 
             let initial_ytdlp_bin = dirs.ytdlp_bin.clone();
+            let initial_js_runtime = dirs.js_runtime.clone();
             let media_controls = Arc::new(OsMediaControls::new());
             if let Some(main_win) = app.get_webview_window("main") {
                 let _ = main_win.set_zoom(DEFAULT_UI_SCALE);
@@ -1052,6 +1201,7 @@ pub fn run() {
                 perf,
                 ytdlp_bin: RwLock::new(initial_ytdlp_bin),
                 ytdlp_version: RwLock::new("unknown".to_string()),
+                js_runtime: RwLock::new(initial_js_runtime),
                 search_cache: SearchCache::new(),
                 search_cancel: Arc::new(SearchCancellation::new()),
                 media_controls,
@@ -1062,6 +1212,10 @@ pub fn run() {
             check_ytdlp,
             check_ytdlp_update,
             update_ytdlp,
+            install_js_runtime,
+            check_app_update,
+            install_app_update,
+            open_official_release_url,
             log_perf_event,
             search_youtube,
             cancel_search,

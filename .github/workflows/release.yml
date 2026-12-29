@@ -115,15 +115,38 @@ jobs:
           Remove-Item -Force "bin\yt-dlp\SHA2-256SUMS"
           & "bin\yt-dlp\yt-dlp.exe" --version
 
-      - name: Run Rust unit & security tests
+      - name: Run Rust dependency audit & unit/security tests
         working-directory: src-tauri
-        run: cargo test
+        shell: bash
+        run: |
+          set -euo pipefail
+          if cargo tree --depth 2 | grep -Eq '\b(native-tls|openssl-sys)\b'; then
+            echo "ERROR: Forbidden non-rustls TLS dependency detected!"
+            exit 1
+          fi
+          cargo test
+
+      - name: Enable Tauri updater artifacts when signing key secret is configured
+        if: env.HAS_SIGNING_KEY == 'true'
+        env:
+          HAS_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "src-tauri/tauri.conf.json";
+            const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
+            cfg.bundle.createUpdaterArtifacts = true;
+            fs.writeFileSync(p, JSON.stringify(cfg, null, 2) + "\n");
+          '
 
       - name: Build Tauri bundle & upload to Draft Release
         id: tauri
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           RUSTFLAGS: "--remap-path-prefix=${{ github.workspace }}=/ampear"
         with:
           tagName: "v__VERSION__"
@@ -131,6 +154,7 @@ jobs:
           releaseBody: "Cross-platform release builds for Windows (Installer + Portable ZIP), Linux (AppImage / .deb), and macOS (Universal .dmg)."
           releaseDraft: true
           prerelease: false
+          includeUpdaterJson: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
           args: ${{ matrix.args }}
 
       - name: Package & upload Windows Portable ZIP to Draft Release

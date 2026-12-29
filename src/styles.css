@@ -4207,6 +4207,24 @@ body {
   text-overflow: ellipsis;
 }
 
+.status-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.app-update-badge {
+  color: var(--accent);
+  background: var(--accent-dim);
+  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
+  font-weight: 700;
+}
+
+.app-update-badge.hidden {
+  display: none;
+}
+
 .engine-badge {
   background: transparent;
   border: 1px solid transparent;

@@ -26,6 +26,8 @@ pub struct ProjectDirs {
     pub ytdlp_bin: Option<PathBuf>,
     pub ytdlp_update_dir: PathBuf,
     pub js_runtime: Option<(String, PathBuf)>,
+    pub js_runtime_update_dir: PathBuf,
+    pub is_portable: bool,
 }
 
 impl ProjectDirs {
@@ -171,6 +173,7 @@ pub fn resolve_project_dirs(app: &tauri::AppHandle) -> Result<ProjectDirs, Strin
         let ytdlp_bin = find_local_ytdlp(&root).or_else(find_macos_homebrew_ytdlp);
         let ytdlp_update_dir = root.join("bin").join("yt-dlp");
         let js_runtime = find_local_js_runtime(&root);
+        let js_runtime_update_dir = root.join("bin").join("js");
         return Ok(ProjectDirs {
             data_dir,
             user_skins_dir: skins_dir.clone(),
@@ -179,6 +182,8 @@ pub fn resolve_project_dirs(app: &tauri::AppHandle) -> Result<ProjectDirs, Strin
             ytdlp_bin,
             ytdlp_update_dir,
             js_runtime,
+            js_runtime_update_dir,
+            is_portable: false,
         });
     }
 
@@ -212,6 +217,7 @@ pub fn resolve_project_dirs(app: &tauri::AppHandle) -> Result<ProjectDirs, Strin
         };
 
         let ytdlp_update_dir = writable_base.join("bin").join("yt-dlp");
+        let js_runtime_update_dir = writable_base.join("bin").join("js");
         let ytdlp_bin = find_local_ytdlp(&writable_base)
             .or_else(|| find_local_ytdlp(&exe_dir))
             .or_else(|| find_local_ytdlp(&resource_dir))
@@ -255,6 +261,8 @@ pub fn resolve_project_dirs(app: &tauri::AppHandle) -> Result<ProjectDirs, Strin
             ytdlp_bin,
             ytdlp_update_dir,
             js_runtime,
+            js_runtime_update_dir,
+            is_portable,
         })
     }
 }
@@ -1155,6 +1163,8 @@ mod tests {
             ytdlp_bin: None,
             ytdlp_update_dir: base.join("bin"),
             js_runtime: None,
+            js_runtime_update_dir: base.join("bin").join("js"),
+            is_portable: false,
         };
         (base, dirs)
     }

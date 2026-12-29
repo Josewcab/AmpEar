@@ -99,6 +99,7 @@
     trackList: document.getElementById("track-list"),
     statusSpinner: document.getElementById("status-spinner"),
     statusText: document.getElementById("status-text"),
+    appUpdateBadge: document.getElementById("app-update-badge"),
     engineBadge: document.getElementById("engine-badge"),
     dragGhost: document.getElementById("drag-ghost"),
     dragGhostTitle: document.getElementById("drag-ghost-title"),
@@ -216,6 +217,9 @@
     ytdlpLatestVersion: null,
     ytdlpUpdateAvailable: false,
     ytdlpAlertFlag: false,
+    isInstallingJsRuntime: false,
+    isUpdatingApp: false,
+    appUpdateInfo: null,
     consecutiveHttp403: 0,
     isSearching: false,
     searchOpen: false,
@@ -1157,10 +1161,18 @@
 
   function syncLoadingIndicators() {
     const inputBusy = state.isAddingUrl || state.isSearching;
-    const busy = inputBusy || state.isUpdatingYtdlp || state.loadingTrackIndex !== -1;
+    const busy =
+      inputBusy ||
+      state.isUpdatingYtdlp ||
+      state.isInstallingJsRuntime ||
+      state.isUpdatingApp ||
+      state.loadingTrackIndex !== -1;
     el.statusSpinner.classList.toggle("hidden", !busy);
     if (el.engineBadge) {
-      el.engineBadge.disabled = state.isUpdatingYtdlp;
+      el.engineBadge.disabled = state.isUpdatingYtdlp || state.isInstallingJsRuntime;
+    }
+    if (el.appUpdateBadge) {
+      el.appUpdateBadge.disabled = state.isUpdatingApp;
     }
 
     el.btnAddUrl.disabled = inputBusy;
@@ -3474,7 +3486,7 @@
 
       renderTrackList();
       syncLoadingIndicators();
-      handleBackendPlaybackError(err, isCurrentlyPlaying);
+      handleBackendPlaybackError(err, isCurrentlyPlaying, () => playTrackAt(index, pl.id));
       updateModeButtons();
     }
   }
@@ -3979,7 +3991,7 @@
       }
     } catch (err) {
       const isPlayingNow = !el.audio.paused && Boolean(el.audio.src);
-      handleBackendPlaybackError(err, isPlayingNow);
+      handleBackendPlaybackError(err, isPlayingNow, () => addUrl(trimmed));
     } finally {
       state.isAddingUrl = false;
       syncLoadingIndicators();
@@ -6855,7 +6867,38 @@
     });
   }
 
-  async function handleBackendPlaybackError(err, isPlayingNow) {
+  async function runOfficialJsRuntimeInstallFlow(retryFn = null) {
+    if (!invoke || state.isInstallingJsRuntime) return false;
+    const wasPlaying = !el.audio.paused && Boolean(el.audio.src);
+    state.isInstallingJsRuntime = true;
+    syncLoadingIndicators();
+    setStatus(t("js_addon.installing"), "loading");
+    try {
+      const res = await invoke("install_js_runtime");
+      state.streamCache.clear();
+      state.ytdlpAlertFlag = false;
+      renderEngineBadge();
+      setStatus(
+        t("js_addon.success", { ver: res.version, sha: res.sha256_short }),
+        wasPlaying ? "playing" : ""
+      );
+      if (typeof retryFn === "function") {
+        setTimeout(() => retryFn(), 260);
+      }
+      return true;
+    } catch (err) {
+      setStatus(
+        t("js_addon.error", { err: String(err || "") }),
+        wasPlaying ? "playing" : "error"
+      );
+      return false;
+    } finally {
+      state.isInstallingJsRuntime = false;
+      syncLoadingIndicators();
+    }
+  }
+
+  async function handleBackendPlaybackError(err, isPlayingNow, retryFn = null) {
     const raw = String(err || "");
     if (raw.startsWith("SOURCE_UNAVAILABLE::")) {
       const detail = raw.split("::").slice(2).join("::") || raw;
@@ -6875,6 +6918,23 @@
       const parts = raw.split("::");
       const diag = parts[1] || "AmpEar | policy_alert";
       const detail = parts.slice(2).join("::") || raw;
+
+      // Friendly 1-click on-demand JS runtime install when the web service starts requiring JS
+      if (diag.includes("reason=no_js_runtime") && diag.includes("js=none") && !state.isInstallingJsRuntime) {
+        setStatus(t("js_addon.title"), isPlayingNow ? "playing" : "error");
+        const shouldInstall = await askConfirm({
+          title: t("js_addon.title"),
+          message: t("js_addon.msg"),
+          okLabel: t("js_addon.install_ok"),
+          cancelLabel: t("js_addon.later"),
+          danger: false,
+        });
+        if (shouldInstall) {
+          await runOfficialJsRuntimeInstallFlow(retryFn);
+        }
+        return;
+      }
+
       if (diag.includes("reason=http_403_all")) {
         state.consecutiveHttp403 += 1;
         if (state.consecutiveHttp403 < 2) {
@@ -7378,6 +7438,7 @@
     updateModeButtons();
     updateTimeDisplay();
     renderEngineBadge();
+    renderAppUpdateBadge();
     if (state.discoverTagsPopoverOpen) {
       renderDiscoverTagsPopoverContent();
     }
@@ -7567,6 +7628,104 @@
     el.engineBadge.addEventListener("click", runOfficialYtdlpUpdateFlow);
   }
 
+  function renderAppUpdateBadge() {
+    if (!el.appUpdateBadge) return;
+    const info = state.appUpdateInfo;
+    if (!info || !info.update_available || !info.latest_version) {
+      el.appUpdateBadge.classList.add("hidden");
+      return;
+    }
+    el.appUpdateBadge.textContent = `↑ v${info.latest_version}`;
+    const tip = t("tip.app_update", { ver: info.latest_version });
+    el.appUpdateBadge.title = tip;
+    el.appUpdateBadge.setAttribute("aria-label", tip);
+    el.appUpdateBadge.classList.remove("hidden");
+  }
+
+  function scheduleSilentAppUpdateCheck() {
+    if (!invoke) return;
+    setTimeout(async () => {
+      if (state.isUpdatingApp) return;
+      try {
+        const info = await invoke("check_app_update");
+        if (info && info.update_available && info.latest_version) {
+          state.appUpdateInfo = info;
+          renderAppUpdateBadge();
+        }
+      } catch (_) {
+        // Silent on offline / rate-limit
+      }
+    }, 4500);
+  }
+
+  async function runOfficialAppUpdateFlow() {
+    if (!invoke || state.isUpdatingApp) return;
+    const wasPlaying = !el.audio.paused && Boolean(el.audio.src);
+    state.isUpdatingApp = true;
+    syncLoadingIndicators();
+    setStatus(t("app_upd.checking"), "loading");
+
+    try {
+      const info = await invoke("check_app_update");
+      state.appUpdateInfo = info;
+      renderAppUpdateBadge();
+      state.isUpdatingApp = false;
+      syncLoadingIndicators();
+
+      if (!info || !info.update_available) {
+        const ver = info?.current_version || "1.0.0";
+        const msg = t("app_upd.up_to_date", { ver });
+        setStatus(msg, wasPlaying ? "playing" : "");
+        await showInfoModal({
+          title: t("app_upd.title"),
+          message: msg,
+          okLabel: t("dup.ok"),
+        });
+        return;
+      }
+
+      const confirmed = await askConfirm({
+        title: t("app_upd.title"),
+        message: t(info.can_auto_install ? "app_upd.auto_msg" : "app_upd.manual_msg", {
+          current: info.current_version,
+          latest: info.latest_version,
+        }),
+        okLabel: t(info.can_auto_install ? "app_upd.auto_ok" : "app_upd.manual_ok"),
+        cancelLabel: t("confirm.cancel"),
+        danger: false,
+      });
+      if (!confirmed) {
+        setStatus(t("status.ready"), wasPlaying ? "playing" : "");
+        return;
+      }
+
+      if (info.can_auto_install) {
+        state.isUpdatingApp = true;
+        syncLoadingIndicators();
+        setStatus(t("app_upd.installing", { ver: info.latest_version }), "loading");
+        await invoke("install_app_update");
+      } else {
+        await invoke("open_official_release_url", { url: info.release_url });
+        setStatus(
+          t("app_upd.opened", { ver: info.latest_version }),
+          wasPlaying ? "playing" : ""
+        );
+      }
+    } catch (err) {
+      setStatus(
+        t("app_upd.error", { err: String(err || "") }),
+        !el.audio.paused && el.audio.src ? "playing" : "error"
+      );
+    } finally {
+      state.isUpdatingApp = false;
+      syncLoadingIndicators();
+    }
+  }
+
+  if (el.appUpdateBadge) {
+    el.appUpdateBadge.addEventListener("click", runOfficialAppUpdateFlow);
+  }
+
   function showDeckContextMenu(x, y) {
     const eqOpen = !el.eqPanel.classList.contains("hidden");
     const langShort = i18n ? i18n.getActiveLang().toUpperCase() : "ES";
@@ -7594,6 +7753,12 @@
         action: () => showLanguageMenu(x, y),
       },
       { sep: true },
+      {
+        label: t("ctx.check_app_update"),
+        icon: "update",
+        disabled: state.isUpdatingApp,
+        action: () => runOfficialAppUpdateFlow(),
+      },
       {
         label: t("ctx.update_ytdlp"),
         icon: "update",
@@ -9342,6 +9507,7 @@
       renderEngineBadge();
       setStatus(t("status.ready"), "");
       scheduleSilentYtdlpUpdateCheck();
+      scheduleSilentAppUpdateCheck();
     } catch (err) {
       state.ytdlpVersion = "?";
       state.ytdlpAlertFlag = true;
