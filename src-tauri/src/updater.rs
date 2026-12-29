@@ -1245,28 +1245,44 @@ short_invalid_hash  yt-dlp_broken
         assert!(!installed.version.is_empty());
         assert!(installed.installed_path.is_file());
 
-        // Also verify yt-dlp accepts `--js-runtimes deno:<path>` cleanly if local yt-dlp exists
+        // Also verify real end-to-end audio extraction using `default_js_fallback` + freshly installed Deno!
         let local_ytdlp = project_root.join("bin").join("yt-dlp").join("yt-dlp.exe");
         if local_ytdlp.is_file() {
-            let out = Command::new(&local_ytdlp)
-                .args([
-                    "--ignore-config",
-                    "--js-runtimes",
-                    &format!("deno:{}", installed.installed_path.display()),
-                    "--version",
-                ])
-                .output()
-                .await
-                .expect("yt-dlp invocation failed");
-            assert!(
-                out.status.success(),
-                "yt-dlp rejected --js-runtimes deno:<path>: {}",
-                String::from_utf8_lossy(&out.stderr)
-            );
-            println!(
-                "YTDLP_DENO_ARG_OK ytdlp_ver={}",
-                String::from_utf8_lossy(&out.stdout).trim()
-            );
+            let js_tuple = (installed.kind.clone(), installed.installed_path.clone());
+            let test_url = "https://www.youtube.com/watch?v=4Tr0otuiQuU";
+            let t_ext = Instant::now();
+            let ext_res = ytdlp::resolve_audio_candidates_for_profile(
+                test_url,
+                Some(&local_ytdlp),
+                Some(&js_tuple),
+                &perf,
+                ytdlp::EXTRACTION_PROFILES[1], // default_js_fallback (with JS runtime)
+            )
+            .await;
+
+            match ext_res {
+                Ok(candidates) => {
+                    println!(
+                        "YTDLP_DENO_EXTRACT_OK candidates={} ms={}",
+                        candidates.len(),
+                        t_ext.elapsed().as_millis()
+                    );
+                    for (i, c) in candidates.iter().take(3).enumerate() {
+                        println!(
+                            "  candidate[{}]: format={} mime={} bitrate={:?} title=\"{}\" dur={:?}",
+                            i, c.format_id, c.content_type, c.bitrate, c.title, c.duration
+                        );
+                    }
+                    assert!(
+                        !candidates.is_empty(),
+                        "Expected at least 1 audio candidate via default_js_fallback + Deno"
+                    );
+                }
+                Err(e) => {
+                    cleanup();
+                    panic!("End-to-end yt-dlp + Deno extraction failed: {}", e);
+                }
+            }
         }
 
         cleanup();
