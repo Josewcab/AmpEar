@@ -553,15 +553,56 @@ fn deno_installed_binary_name() -> &'static str {
     "deno"
 }
 
-/// Parses a single-file `.sha256sum` payload (`<64-hex>  <filename>` or bare `<64-hex>`).
+/// Parses a single-file `.sha256sum` payload across all official release formats:
+/// - GNU coreutils: `<64-hex>  <filename>`
+/// - PowerShell `Get-FileHash | Format-List` (used by Deno Windows releases):
+///   `Algorithm : SHA256` / `Hash : <64-hex>` / `Path : ...\deno-x86_64-pc-windows-msvc.zip`
+/// - BSD `shasum`: `SHA256 (<filename>) = <64-hex>`
+/// - Bare `<64-hex>`
 pub fn parse_single_sha256sum(content: &str, expected_asset: &str) -> Option<String> {
     if let Some(matched) = parse_sha256sums_for_asset(content, expected_asset) {
         return Some(matched);
     }
+
+    // PowerShell Format-List (`Hash : <64-hex>`)
+    let mut ps_hash: Option<String> = None;
+    let mut ps_path_ok = true;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if let Some((lhs, rhs)) = trimmed.split_once(':') {
+            let key = lhs.trim();
+            let val = rhs.trim();
+            if key.eq_ignore_ascii_case("Hash")
+                && val.len() == 64
+                && val.chars().all(|c| c.is_ascii_hexdigit())
+            {
+                ps_hash = Some(val.to_ascii_lowercase());
+            } else if key.eq_ignore_ascii_case("Path") {
+                ps_path_ok = val.ends_with(expected_asset);
+            }
+        }
+    }
+    if let Some(h) = ps_hash {
+        if ps_path_ok {
+            return Some(h);
+        }
+        return None;
+    }
+
+    // BSD `SHA256 (asset) = <64-hex>` or bare `<64-hex>`
     for line in content.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
+        }
+        if let Some((lhs, rhs)) = trimmed.split_once('=') {
+            let hash = rhs.trim();
+            if lhs.contains(expected_asset)
+                && hash.len() == 64
+                && hash.chars().all(|c| c.is_ascii_hexdigit())
+            {
+                return Some(hash.to_ascii_lowercase());
+            }
         }
         let token = trimmed.split_whitespace().next()?;
         if token.len() == 64 && token.chars().all(|c| c.is_ascii_hexdigit()) {
@@ -918,11 +959,23 @@ pub async fn install_official_js_runtime(
         ),
     );
 
+    let clean_final_path = {
+        #[cfg(target_os = "windows")]
+        {
+            let s = final_path.to_string_lossy();
+            PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s))
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            final_path.clone()
+        }
+    };
+
     Ok(JsRuntimeInstallResult {
         kind: "deno".to_string(),
         version: verified_ver,
         sha256_short: sha_short,
-        installed_path: final_path,
+        installed_path: clean_final_path,
     })
 }
 
@@ -1099,6 +1152,19 @@ short_invalid_hash  yt-dlp_broken
         let bare = format!("{}\n", hex.to_uppercase());
         assert_eq!(
             parse_single_sha256sum(&bare, "deno-x86_64-pc-windows-msvc.zip"),
+            Some(hex.clone())
+        );
+        let ps_format = format!(
+            "\r\nAlgorithm : SHA256\r\nHash      : {}\r\nPath      : C:\\a\\deno\\target\\release\\deno-x86_64-pc-windows-msvc.zip\r\n",
+            hex.to_uppercase()
+        );
+        assert_eq!(
+            parse_single_sha256sum(&ps_format, "deno-x86_64-pc-windows-msvc.zip"),
+            Some(hex.clone())
+        );
+        let bsd_format = format!("SHA256 (deno-x86_64-pc-windows-msvc.zip) = {}\n", hex);
+        assert_eq!(
+            parse_single_sha256sum(&bsd_format, "deno-x86_64-pc-windows-msvc.zip"),
             Some(hex)
         );
         assert_eq!(
