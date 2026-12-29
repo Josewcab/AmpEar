@@ -1,0 +1,163 @@
+/* AmpEar Skin: Official (Matte Black + Electric Gold #FDC300 & Amber Pulse #FE9400 + Studio Off-White #F1F1F1) */
+:root {
+  --bg: #08080a;
+  --chassis: linear-gradient(180deg, #1b1b1f 0%, #121215 55%, #0b0b0d 100%);
+  --chassis-hi: #303038;
+  --chassis-lo: #040405;
+  --surface: #141417;
+  --surface-elev: #1e1e23;
+  --lcd-bg: #000000;
+  --pl-bg: #050506;
+  --border: #2a2a31;
+  --text: #f1f1f1;
+  --text-muted: #93939d;
+  --lcd-text: #fdc300;
+  --pl-text: #f1f1f1;
+  --pl-active-bg: rgba(253, 195, 0, 0.16);
+  --pl-active-text: #fdc300;
+  --accent: #fdc300;
+  --accent-dim: rgba(253, 195, 0, 0.16);
+  --danger: #f05454;
+  --warn: #fe9400;
+  --vis-bar: #fdc300;
+  --vis-bar-mid: #fe9400;
+  --vis-bar-top: #ffaa2b;
+  --vis-peak: #f1f1f1;
+  --btn-bg: linear-gradient(180deg, #27272c 0%, #18181c 100%);
+  --btn-text: #f1f1f1;
+  --btn-hi: #3a3a43;
+  --btn-lo: #070709;
+  --danger-btn-bg: linear-gradient(180deg, #3a1d1d 0%, #261212 100%);
+  --danger-btn-text: #ff9c9c;
+  --danger-btn-hi: #5c2d2d;
+  --danger-btn-lo: #120707;
+  --vol-track: linear-gradient(90deg, #fdc300 0%, #fe9400 68%, #ff4d2e 100%);
+  --bal-track: linear-gradient(90deg, #fdc300 0%, #34343d 50%, #fdc300 100%);
+  --groove-color: rgba(253, 195, 0, 0.24);
+  --mini-shell-bg: linear-gradient(180deg, #232328 0%, #131316 55%, #0a0a0c 100%);
+  --mini-btn-bg: radial-gradient(circle at 32% 28%, #2b2b32, #0d0d10);
+  --mini-nav-color: #f1f1f1;
+  --url-pill-bg: linear-gradient(180deg, #0b0b0d 0%, #151519 100%);
+  --url-pill-border: #33333c;
+  --url-badge-bg: linear-gradient(180deg, #fdc300 0%, #fe9400 100%);
+  --url-badge-fg: #0b0b0d;
+  --url-submit-bg: linear-gradient(180deg, #29292f 0%, #1a1a1f 100%);
+  --url-submit-fg: #fdc300;
+  --tab-bg: linear-gradient(180deg, #131316 0%, #0b0b0d 100%);
+  --tab-active-bg: linear-gradient(180deg, #24242a 0%, #17171b 100%);
+  --tab-border: #2e2e36;
+  --tab-active-accent: rgba(253, 195, 0, 0.85);
+  --discover-accent: #fe9400;
+  --discover-dim: rgba(254, 148, 0, 0.17);
+  --discover-border: rgba(254, 148, 0, 0.56);
+  --discover-tab-accent: rgba(254, 148, 0, 0.9);
+  --close-well: #050506;
+  --close-cap-hi: #2e2e35;
+  --close-cap-lo: #141418;
+  --close-ring: rgba(253, 195, 0, 0.22);
+  --close-outer-hi: rgba(253, 195, 0, 0.14);
+  --close-inner-lo: rgba(0, 0, 0, 0.82);
+  --close-x: #ff564a;
+  --close-glow: rgba(255, 76, 62, 0.64);
+  --ctrl-inset-hi: rgba(255, 255, 255, 0.12);
+  --ctrl-inset-lo: rgba(0, 0, 0, 0.62);
+  --ctrl-icon-fill: #f1f1f1;
+  --ctrl-icon-stroke: #09090b;
+  --ctrl-icon-shine: rgba(255, 255, 255, 0.18);
+  --ctrl-active-fill: #fdc300;
+  --ctrl-active-stroke: #2e1d00;
+  --radius: 4px;
+}
+
+.main-module,
+.deck,
+.eq-module,
+.playlist-section {
+  background: var(--chassis);
+}
+
+.ctrl-btn,
+.led-btn,
+.win-btn,
+.mini-btn,
+.pl-bottom-btn,
+.eq-preset-select {
+  background: var(--btn-bg);
+  color: var(--btn-text);
+}
+
+.ctrl-btn:hover,
+.led-btn:hover,
+.win-btn:hover,
+.mini-btn:hover,
+.pl-bottom-btn:hover:not(:disabled) {
+  border-color: rgba(253, 195, 0, 0.42);
+}
+
+.pl-bottom-btn-danger:not(:disabled) {
+  background: var(--danger-btn-bg);
+  color: var(--danger-btn-text);
+}
+
+.mini-pill {
+  border-color: #363640;
+  border-right-color: #08080a;
+  border-bottom-color: #08080a;
+}
+
+.mini-play-btn {
+  color: #fdc300;
+}
+
+.eq-vslider::-webkit-slider-thumb {
+  background: linear-gradient(180deg, #32323a 0%, #1b1b20 100%);
+  border-top-color: #fdc300;
+  border-left-color: #464652;
+  border-right-color: #08080a;
+  border-bottom-color: #08080a;
+}
+
+.seek-slider::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #050506 0%, #121216 100%);
+  border: 1px solid #2b2b33;
+  border-top-color: #040405;
+  border-left-color: #040405;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.92);
+}
+
+.seek-slider::-webkit-slider-thumb {
+  width: 26px;
+  height: 10px;
+  margin-top: -1px;
+  border-radius: 5px;
+  background: linear-gradient(
+    180deg,
+    #ffe36e 0%,
+    #fdc300 45%,
+    #fe9400 100%
+  );
+  border: 1px solid #4a2b00;
+  border-top-color: #fff3b0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 230, 0.72),
+    0 0 8px rgba(253, 195, 0, 0.42),
+    0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.seek-slider::-webkit-slider-thumb:hover {
+  filter: brightness(1.1);
+}
+
+.track-sub {
+  color: #8f8f99;
+}
+
+.track-item.active {
+  box-shadow: inset 2px 0 0 #fdc300;
+}
+
+.track-item.active .track-sub {
+  color: #f1f1f1;
+}

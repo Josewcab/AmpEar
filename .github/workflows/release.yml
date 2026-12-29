@@ -1,0 +1,166 @@
+name: Release AmpEar (Windows, Linux & macOS)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            os_label: windows
+            ytdlp_asset: yt-dlp.exe
+            ytdlp_dest: yt-dlp.exe
+            args: "--bundles nsis"
+          - platform: ubuntu-22.04
+            os_label: linux
+            ytdlp_asset: yt-dlp_linux
+            ytdlp_dest: yt-dlp
+            args: "--bundles appimage,deb"
+          - platform: macos-latest
+            os_label: macos
+            ytdlp_asset: yt-dlp_macos
+            ytdlp_dest: yt-dlp
+            args: "--target universal-apple-darwin --bundles dmg"
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux Tauri & GStreamer runtime dependencies
+        if: matrix.os_label == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            gstreamer1.0-plugins-good \
+            gstreamer1.0-plugins-bad \
+            gstreamer1.0-libav
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os_label == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Verify frontend JS syntax
+        run: |
+          node --check src/app.js
+          node --check src/i18n.js
+
+      - name: Download & SHA-256 verify official yt-dlp (Unix)
+        if: matrix.os_label != 'windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p bin/yt-dlp
+          BASE="https://github.com/yt-dlp/yt-dlp/releases/latest/download"
+          curl -fsSL "$BASE/SHA2-256SUMS" -o bin/yt-dlp/SHA2-256SUMS
+          curl -fsSL "$BASE/${{ matrix.ytdlp_asset }}" -o "bin/yt-dlp/${{ matrix.ytdlp_dest }}"
+          EXPECTED=$(awk -v f="${{ matrix.ytdlp_asset }}" '$2 == f || $2 == "*"f { print tolower($1); exit }' bin/yt-dlp/SHA2-256SUMS)
+          test -n "$EXPECTED"
+          if command -v sha256sum >/dev/null 2>&1; then
+            ACTUAL=$(sha256sum "bin/yt-dlp/${{ matrix.ytdlp_dest }}" | awk '{ print tolower($1) }')
+          else
+            ACTUAL=$(shasum -a 256 "bin/yt-dlp/${{ matrix.ytdlp_dest }}" | awk '{ print tolower($1) }')
+          fi
+          echo "Expected SHA-256: $EXPECTED"
+          echo "Actual   SHA-256: $ACTUAL"
+          test "$EXPECTED" = "$ACTUAL"
+          chmod +x "bin/yt-dlp/${{ matrix.ytdlp_dest }}"
+          rm -f bin/yt-dlp/SHA2-256SUMS
+          "bin/yt-dlp/${{ matrix.ytdlp_dest }}" --version
+
+      - name: Download & SHA-256 verify official yt-dlp (Windows)
+        if: matrix.os_label == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "bin\yt-dlp" | Out-Null
+          $base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download"
+          Invoke-WebRequest -Uri "$base/SHA2-256SUMS" -OutFile "bin\yt-dlp\SHA2-256SUMS"
+          Invoke-WebRequest -Uri "$base/yt-dlp.exe" -OutFile "bin\yt-dlp\yt-dlp.exe"
+          $line = Get-Content "bin\yt-dlp\SHA2-256SUMS" | Where-Object { $_ -match '\s+\*?yt-dlp\.exe$' } | Select-Object -First 1
+          if (-not $line) { throw "yt-dlp.exe hash not found in SHA2-256SUMS" }
+          $expected = ($line -split '\s+')[0].ToLowerInvariant()
+          $actual = (Get-FileHash "bin\yt-dlp\yt-dlp.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "Expected SHA-256: $expected"
+          Write-Host "Actual   SHA-256: $actual"
+          if ($expected -ne $actual) { throw "SHA-256 mismatch for yt-dlp.exe!" }
+          Remove-Item -Force "bin\yt-dlp\SHA2-256SUMS"
+          & "bin\yt-dlp\yt-dlp.exe" --version
+
+      - name: Run Rust unit & security tests
+        working-directory: src-tauri
+        run: cargo test
+
+      - name: Build Tauri bundle & upload to Draft Release
+        id: tauri
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUSTFLAGS: "--remap-path-prefix=${{ github.workspace }}=/ampear"
+        with:
+          tagName: "v__VERSION__"
+          releaseName: "AmpEar v__VERSION__"
+          releaseBody: "Cross-platform release builds for Windows (Installer + Portable ZIP), Linux (AppImage / .deb), and macOS (Universal .dmg)."
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
+
+      - name: Package & upload Windows Portable ZIP to Draft Release
+        if: matrix.os_label == 'windows' && steps.tauri.outputs.releaseId != ''
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ steps.tauri.outputs.releaseId }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ver = (Get-Content "package.json" -Raw | ConvertFrom-Json).version
+          $stage = Join-Path $env:RUNNER_TEMP "ampear-portable"
+          $pRoot = Join-Path $stage "AmpEar"
+          if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+          New-Item -ItemType Directory -Force -Path $pRoot, (Join-Path $pRoot "data"), (Join-Path $pRoot "media"), (Join-Path $pRoot "skins"), (Join-Path $pRoot "bin\yt-dlp") | Out-Null
+
+          Copy-Item "src-tauri\target\release\ampear.exe" (Join-Path $pRoot "AmpEar.exe") -Force
+          Set-Content -Path (Join-Path $pRoot "portable.txt") -Value "Portable mode enabled: data/ and media/ stay inside this folder." -Encoding UTF8
+          Copy-Item "skins\*.css" (Join-Path $pRoot "skins\") -Force
+          Copy-Item "SKINS_GUIDE.md", "SKINS_GUIDE.en.md" (Join-Path $pRoot "skins\") -Force
+          Copy-Item "bin\yt-dlp\yt-dlp.exe" (Join-Path $pRoot "bin\yt-dlp\yt-dlp.exe") -Force
+
+          $zipName = "AmpEar_${ver}_x64-portable.zip"
+          $zipPath = Join-Path $env:RUNNER_TEMP $zipName
+          if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
+          Compress-Archive -Path $pRoot -DestinationPath $zipPath -CompressionLevel Optimal
+
+          $uploadUrl = "https://uploads.github.com/repos/${{ github.repository }}/releases/$env:RELEASE_ID/assets?name=$zipName"
+          Invoke-RestMethod -Method Post -Uri $uploadUrl `
+            -Headers @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = "application/vnd.github+json" } `
+            -ContentType "application/zip" `
+            -InFile $zipPath | Out-Null
+          Write-Host "Uploaded $zipName to Draft Release $env:RELEASE_ID"

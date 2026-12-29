@@ -1,0 +1,9 @@
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+bin/
+dist/
+data/*
+media/*
+!media/.gitkeep
+!data/.gitkeep
