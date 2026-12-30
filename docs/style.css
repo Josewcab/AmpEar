@@ -1570,6 +1570,158 @@ body.is-spotlighting[data-spotlight-sub="discover"] .showcase-grid > .card:not(.
   font-weight: 800;
 }
 
+/* Official AmpEar Skin — Exact 1-to-1 Matte Obsidian & Electric Gold Deck Parity */
+:root[data-skin="official"] .demo-grooves {
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(253, 195, 0, 0.24) 0 1px,
+    transparent 1px 3px
+  );
+  opacity: 0.9;
+}
+
+:root[data-skin="official"] .demo-skin-select {
+  border-color: rgba(253, 195, 0, 0.32);
+}
+
+:root[data-skin="official"] .demo-wbtn {
+  background: linear-gradient(180deg, #24242b 0%, #141418 100%);
+  color: #f1f1f1;
+  border-color: #383842;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root[data-skin="official"] .demo-vol-track {
+  background: linear-gradient(90deg, #fdc300 0%, #fe9400 68%, #ff4d2e 100%);
+}
+
+:root[data-skin="official"] .demo-bal-track {
+  background: linear-gradient(90deg, #fdc300 0%, #34343d 50%, #fdc300 100%);
+}
+
+:root[data-skin="official"] .demo-vol-thumb,
+:root[data-skin="official"] .demo-bal-thumb {
+  background: linear-gradient(180deg, #32323b 0%, #19191f 100%);
+  border-color: #464652;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+:root[data-skin="official"] .demo-mini-hw {
+  background: linear-gradient(180deg, #24242b 0%, #141418 100%);
+  color: #f1f1f1;
+  border-color: #383842;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+:root[data-skin="official"] .demo-mini-hw i {
+  color: #565664;
+}
+
+:root[data-skin="official"] .demo-mini-hw.is-on i {
+  color: #fdc300;
+  text-shadow: 0 0 6px rgba(253, 195, 0, 0.72);
+}
+
+:root[data-skin="official"] .demo-seek-thumb {
+  width: 24px;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe26b 0%, #fdc300 52%, #fe9400 100%);
+  border: 1px solid #4a2b00;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 230, 0.72),
+    0 0 8px rgba(253, 195, 0, 0.48),
+    0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+:root[data-skin="official"] .demo-ctrl {
+  background: linear-gradient(180deg, #24242b 0%, #131317 100%);
+  color: #f1f1f1;
+  border-color: #34343e;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+:root[data-skin="official"] .demo-ctrl.is-play {
+  color: #fdc300;
+}
+
+:root[data-skin="official"] .demo-ctrl.is-active {
+  background: linear-gradient(180deg, #1b1b21 0%, #101014 100%);
+  border-color: rgba(253, 195, 0, 0.42);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.65);
+  filter: none;
+}
+
+:root[data-skin="official"] .demo-mode-btn {
+  background: linear-gradient(180deg, #222229 0%, #131318 100%);
+  color: #b8b8c4;
+  border-color: #34343e;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+:root[data-skin="official"] .demo-mode-btn .mode-led {
+  background: #464652;
+}
+
+:root[data-skin="official"] .demo-mode-btn.is-on {
+  background: linear-gradient(180deg, #272730 0%, #16161c 100%);
+  color: #f1f1f1;
+  border-color: #3f3f4a;
+}
+
+:root[data-skin="official"] .demo-mode-btn.is-on .mode-led {
+  background: #fdc300;
+  box-shadow: 0 0 6px rgba(253, 195, 0, 0.85);
+}
+
+:root[data-skin="official"] .demo-search-globe {
+  background: linear-gradient(180deg, #fdc300 0%, #fe9400 100%);
+  color: #0b0b0d;
+  box-shadow: 0 0 8px rgba(253, 195, 0, 0.25);
+}
+
+:root[data-skin="official"] .demo-search-go {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fdc300;
+}
+
+:root[data-skin="official"] .demo-track {
+  color: #f1f1f1;
+}
+
+:root[data-skin="official"] .demo-track-artist {
+  color: #8f8f99;
+  opacity: 1;
+}
+
+:root[data-skin="official"] .demo-track.is-active {
+  border-radius: 4px;
+  background: rgba(253, 195, 0, 0.16);
+  color: #fdc300;
+  box-shadow:
+    inset 0 0 0 1px rgba(253, 195, 0, 0.34),
+    inset 0 1px 0 rgba(255, 240, 170, 0.08);
+}
+
+:root[data-skin="official"] .demo-track.is-active .demo-track-artist {
+  color: #f1f1f1;
+}
+
+:root[data-skin="official"] .demo-pl-foot-btns span,
+:root[data-skin="official"] .demo-pl-jmp {
+  background: linear-gradient(180deg, #24242b 0%, #15151a 100%);
+  color: #f1f1f1;
+  border-color: #363640;
+}
+
+:root[data-skin="official"] .demo-pl-foot-btns span.is-dim {
+  opacity: 1;
+  background: rgba(240, 84, 84, 0.16);
+  color: #ff9c9c;
+  border-color: rgba(240, 84, 84, 0.36);
+}
+
 /* Compact Mini-Player Demo */
 .demo-mini-pill {
   width: 320px;
