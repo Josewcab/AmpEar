@@ -59,8 +59,19 @@ pub struct AppUpdateInfo {
     pub update_available: bool,
     pub can_auto_install: bool,
     pub is_portable: bool,
+    pub platform: String,
     pub release_url: String,
     pub notes: String,
+}
+
+pub fn current_platform_tag() -> String {
+    if cfg!(target_os = "macos") {
+        "macos".to_string()
+    } else if cfg!(target_os = "windows") {
+        "windows".to_string()
+    } else {
+        "linux".to_string()
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -1007,6 +1018,7 @@ pub async fn check_official_app_release_fallback(
             update_available: false,
             can_auto_install: false,
             is_portable,
+            platform: current_platform_tag(),
             release_url: "https://github.com/Josewcab/AmpEar/releases".to_string(),
             notes: String::new(),
         });
@@ -1071,6 +1083,7 @@ pub async fn check_official_app_release_fallback(
         update_available,
         can_auto_install: false,
         is_portable,
+        platform: current_platform_tag(),
         release_url: html_url,
         notes,
     })

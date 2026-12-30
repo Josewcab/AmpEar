@@ -7684,9 +7684,17 @@
         return;
       }
 
+      const msgKey = info.can_auto_install
+        ? "app_upd.auto_msg"
+        : info.platform === "macos"
+          ? "app_upd.macos_msg"
+          : info.is_portable
+            ? "app_upd.portable_msg"
+            : "app_upd.manual_msg";
+
       const confirmed = await askConfirm({
         title: t("app_upd.title"),
-        message: t(info.can_auto_install ? "app_upd.auto_msg" : "app_upd.manual_msg", {
+        message: t(msgKey, {
           current: info.current_version,
           latest: info.latest_version,
         }),

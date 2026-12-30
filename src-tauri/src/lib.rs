@@ -319,6 +319,7 @@ async fn check_app_update(
                         update_available: true,
                         can_auto_install: true,
                         is_portable,
+                        platform: updater::current_platform_tag(),
                         release_url: "https://github.com/Josewcab/AmpEar/releases/latest"
                             .to_string(),
                         notes,
@@ -330,6 +331,7 @@ async fn check_app_update(
                         update_available: false,
                         can_auto_install: true,
                         is_portable,
+                        platform: updater::current_platform_tag(),
                         release_url: "https://github.com/Josewcab/AmpEar/releases".to_string(),
                         notes: String::new(),
                     });
