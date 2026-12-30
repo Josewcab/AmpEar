@@ -2005,6 +2005,11 @@
         tab.appendChild(input);
         renameInputEl = input;
       } else {
+        const listGlyph = document.createElement("span");
+        listGlyph.className = "pl-tab-list-glyph";
+        listGlyph.appendChild(createPlaylistPickerSvg(isPlayingShown ? "playing" : "list"));
+        tab.appendChild(listGlyph);
+
         if (isOtherNormalPlaying) {
           const dot = document.createElement("span");
           dot.className = "pl-tab-playing-dot";
