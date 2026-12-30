@@ -84,3 +84,22 @@
 .track-item.active .track-sub {
   color: #ffe2df;
 }
+
+.sys-comp-status.is-warn {
+  color: #946200;
+}
+
+.sys-comp-status.is-error {
+  color: #b82121;
+}
+
+.sys-comp-ok-pill {
+  color: #127a46;
+  background: rgba(18, 122, 70, 0.1);
+  border-color: rgba(18, 122, 70, 0.28);
+}
+
+.sys-modal-banner.is-ok .sys-modal-banner-icon,
+.sys-footer-trust svg {
+  color: #127a46;
+}

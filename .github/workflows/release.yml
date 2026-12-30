@@ -127,18 +127,23 @@ jobs:
           cargo test
 
       - name: Enable Tauri updater artifacts when signing key secret is configured
-        if: env.HAS_SIGNING_KEY == 'true'
+        if: matrix.os_label != 'macos'
         env:
-          HAS_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         shell: bash
         run: |
-          node -e '
-            const fs = require("fs");
-            const p = "src-tauri/tauri.conf.json";
-            const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
-            cfg.bundle.createUpdaterArtifacts = true;
-            fs.writeFileSync(p, JSON.stringify(cfg, null, 2) + "\n");
-          '
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "Signing key configured: enabling createUpdaterArtifacts for ${{ matrix.os_label }}"
+            node -e '
+              const fs = require("fs");
+              const p = "src-tauri/tauri.conf.json";
+              const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
+              cfg.bundle.createUpdaterArtifacts = true;
+              fs.writeFileSync(p, JSON.stringify(cfg, null, 2) + "\n");
+            '
+          else
+            echo "No signing key configured: building without updater artifacts."
+          fi
 
       - name: Build Tauri bundle & upload to Draft Release
         id: tauri
@@ -154,7 +159,7 @@ jobs:
           releaseBody: "Cross-platform release builds for Windows (Installer + Portable ZIP), Linux (AppImage / .deb), and macOS (Universal .dmg)."
           releaseDraft: true
           prerelease: false
-          includeUpdaterJson: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          includeUpdaterJson: ${{ matrix.os_label != 'macos' && secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
           args: ${{ matrix.args }}
 
       - name: Package & upload Windows Portable ZIP to Draft Release

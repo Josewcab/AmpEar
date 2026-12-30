@@ -29,7 +29,9 @@ use std::time::Instant;
 use storage::{ProjectDirs, SavedState, SkinInfo, DEFAULT_UI_SCALE};
 use tauri::{LogicalSize, Manager, PhysicalPosition, State};
 use tauri_plugin_updater::UpdaterExt;
-use updater::{AppUpdateInfo, JsRuntimeInstallResult, YtdlpUpdateInfo, YtdlpUpdateResult};
+use updater::{
+    AppUpdateInfo, JsRuntimeInstallResult, JsRuntimeStatusInfo, YtdlpUpdateInfo, YtdlpUpdateResult,
+};
 use youtube::{SearchCache, SearchCancellation, SearchResultItem};
 use ytdlp::{ResolvedAudio, TrackItem};
 
@@ -273,6 +275,14 @@ async fn update_ytdlp(state: State<'_, AppState>) -> Result<YtdlpUpdateResult, S
 }
 
 #[tauri::command]
+async fn check_js_runtime_status(
+    state: State<'_, AppState>,
+) -> Result<JsRuntimeStatusInfo, String> {
+    let runtime = state.current_js_runtime();
+    updater::check_official_js_runtime_status(runtime.as_ref(), &state.perf).await
+}
+
+#[tauri::command]
 async fn install_js_runtime(state: State<'_, AppState>) -> Result<JsRuntimeInstallResult, String> {
     let result =
         updater::install_official_js_runtime(&state.dirs.js_runtime_update_dir, &state.perf)
@@ -289,9 +299,10 @@ async fn check_app_update(
     state: State<'_, AppState>,
 ) -> Result<AppUpdateInfo, String> {
     let is_portable = state.dirs.is_portable;
+    let is_linux_appimage = cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_some();
     let supports_auto = !cfg!(debug_assertions)
         && !is_portable
-        && cfg!(any(target_os = "windows", target_os = "linux"));
+        && (cfg!(target_os = "windows") || is_linux_appimage);
 
     if supports_auto {
         if let Ok(updater) = app.updater() {
@@ -1214,6 +1225,7 @@ pub fn run() {
             check_ytdlp,
             check_ytdlp_update,
             update_ytdlp,
+            check_js_runtime_status,
             install_js_runtime,
             check_app_update,
             install_app_update,

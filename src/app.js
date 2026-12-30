@@ -99,8 +99,18 @@
     trackList: document.getElementById("track-list"),
     statusSpinner: document.getElementById("status-spinner"),
     statusText: document.getElementById("status-text"),
-    appUpdateBadge: document.getElementById("app-update-badge"),
-    engineBadge: document.getElementById("engine-badge"),
+    systemStatusBtn: document.getElementById("system-status-btn"),
+    systemStatusCount: document.getElementById("system-status-count"),
+    systemStatusModal: document.getElementById("system-status-modal"),
+    sysModalDot: document.getElementById("sys-modal-dot"),
+    sysModalTitle: document.getElementById("sys-modal-title"),
+    sysModalBanner: document.getElementById("sys-modal-banner"),
+    sysModalBannerIcon: document.getElementById("sys-modal-banner-icon"),
+    sysModalSubtitle: document.getElementById("sys-modal-subtitle"),
+    sysComponentsList: document.getElementById("sys-components-list"),
+    sysCheckAll: document.getElementById("sys-check-all"),
+    sysCheckAllLabel: document.getElementById("sys-check-all-label"),
+    sysModalX: document.getElementById("sys-modal-x"),
     dragGhost: document.getElementById("drag-ghost"),
     dragGhostTitle: document.getElementById("drag-ghost-title"),
     dragGhostDur: document.getElementById("drag-ghost-dur"),
@@ -218,7 +228,10 @@
     ytdlpUpdateAvailable: false,
     ytdlpAlertFlag: false,
     isInstallingJsRuntime: false,
+    jsRuntimeInfo: null,
+    jsRuntimeRequiredFlag: false,
     isUpdatingApp: false,
+    isCheckingSystem: false,
     appUpdateInfo: null,
     consecutiveHttp403: 0,
     isSearching: false,
@@ -1166,13 +1179,11 @@
       state.isUpdatingYtdlp ||
       state.isInstallingJsRuntime ||
       state.isUpdatingApp ||
+      state.isCheckingSystem ||
       state.loadingTrackIndex !== -1;
     el.statusSpinner.classList.toggle("hidden", !busy);
-    if (el.engineBadge) {
-      el.engineBadge.disabled = state.isUpdatingYtdlp || state.isInstallingJsRuntime;
-    }
-    if (el.appUpdateBadge) {
-      el.appUpdateBadge.disabled = state.isUpdatingApp;
+    if (isSystemStatusModalOpen()) {
+      renderSystemStatusModal();
     }
 
     el.btnAddUrl.disabled = inputBusy;
@@ -3416,9 +3427,10 @@
 
       if (track.source === "remote") {
         state.consecutiveHttp403 = 0;
-        if (state.ytdlpAlertFlag) {
+        if (state.ytdlpAlertFlag || state.jsRuntimeRequiredFlag) {
           state.ytdlpAlertFlag = false;
-          renderEngineBadge();
+          state.jsRuntimeRequiredFlag = false;
+          renderSystemStatusUI();
         }
       }
       logPerf(
@@ -4895,7 +4907,7 @@
       if (rawErr.includes("SEARCH_CANCELLED")) return;
       if (!rawErr.includes("al menos 2 caracteres")) {
         state.ytdlpAlertFlag = true;
-        renderEngineBadge();
+        renderSystemStatusUI();
       }
       const isPlayingNow = !el.audio.paused && Boolean(el.audio.src);
       const msg = t("search.error", { err: rawErr });
@@ -6877,7 +6889,15 @@
       const res = await invoke("install_js_runtime");
       state.streamCache.clear();
       state.ytdlpAlertFlag = false;
-      renderEngineBadge();
+      state.jsRuntimeRequiredFlag = false;
+      state.jsRuntimeInfo = {
+        installed: true,
+        kind: res.kind || "deno",
+        current_version: res.version || "",
+        latest_version: res.version || "",
+        update_available: false,
+      };
+      renderSystemStatusUI();
       setStatus(
         t("js_addon.success", { ver: res.version, sha: res.sha256_short }),
         wasPlaying ? "playing" : ""
@@ -6921,6 +6941,8 @@
 
       // Friendly 1-click on-demand JS runtime install when the web service starts requiring JS
       if (diag.includes("reason=no_js_runtime") && diag.includes("js=none") && !state.isInstallingJsRuntime) {
+        state.jsRuntimeRequiredFlag = true;
+        renderSystemStatusUI();
         setStatus(t("js_addon.title"), isPlayingNow ? "playing" : "error");
         const shouldInstall = await askConfirm({
           title: t("js_addon.title"),
@@ -6945,7 +6967,7 @@
         state.consecutiveHttp403 = 0;
       }
       state.ytdlpAlertFlag = true;
-      renderEngineBadge();
+      renderSystemStatusUI();
       setStatus(`${t("alert.yt_title")} — ${detail}`, isPlayingNow ? "playing" : "error");
       const shouldCopy = await askConfirm({
         title: t("alert.yt_title"),
@@ -7437,8 +7459,7 @@
     renderTrackList();
     updateModeButtons();
     updateTimeDisplay();
-    renderEngineBadge();
-    renderAppUpdateBadge();
+    renderSystemStatusUI();
     if (state.discoverTagsPopoverOpen) {
       renderDiscoverTagsPopoverContent();
     }
@@ -7515,99 +7536,459 @@
     showContextMenu(x, y, items);
   }
 
-  // Official yt-dlp Updater (strictly github.com/yt-dlp/yt-dlp + SHA-256 verified)
-  function renderEngineBadge() {
-    if (!el.engineBadge) return;
-    const base = state.ytdlpVersion ? `yt-dlp ${state.ytdlpVersion}` : "yt-dlp";
-    el.engineBadge.classList.remove("is-update", "is-alert");
-    if (state.ytdlpAlertFlag) {
-      el.engineBadge.textContent = `! ${base}`;
-      el.engineBadge.classList.add("is-alert");
-      el.engineBadge.title = t("tip.engine_alert");
-    } else if (state.ytdlpUpdateAvailable && state.ytdlpLatestVersion) {
-      el.engineBadge.textContent = `${base} \u2191`;
-      el.engineBadge.classList.add("is-update");
-      el.engineBadge.title = t("tip.engine_available", { ver: state.ytdlpLatestVersion });
-    } else {
-      el.engineBadge.textContent = base;
-      el.engineBadge.title = t("tip.engine_update");
+  // Unified System Status & Updates Center (AmpEar + yt-dlp + optional/required Deno JS helper)
+  function isSystemStatusModalOpen() {
+    return Boolean(el.systemStatusModal && !el.systemStatusModal.classList.contains("hidden"));
+  }
+
+  function closeSystemStatusModal() {
+    if (!isSystemStatusModalOpen()) return;
+    el.systemStatusModal.classList.add("hidden");
+    el.systemStatusModal.setAttribute("aria-hidden", "true");
+  }
+
+  function getSystemStatusSummary() {
+    const appUpd = Boolean(state.appUpdateInfo?.update_available);
+    const ytdlpUpd = Boolean(state.ytdlpUpdateAvailable && state.ytdlpLatestVersion);
+    const jsInstalled = Boolean(state.jsRuntimeInfo?.installed);
+    const jsUpd = Boolean(jsInstalled && state.jsRuntimeInfo?.update_available);
+    const hasError = Boolean(state.ytdlpAlertFlag || state.jsRuntimeRequiredFlag);
+    const updateCount = (appUpd ? 1 : 0) + (ytdlpUpd ? 1 : 0) + (jsUpd ? 1 : 0);
+    const level = hasError ? "error" : updateCount > 0 ? "warn" : "ok";
+    return { level, hasError, updateCount, appUpd, ytdlpUpd, jsInstalled, jsUpd };
+  }
+
+  function renderSystemStatusButton() {
+    if (!el.systemStatusBtn) return;
+    const sum = getSystemStatusSummary();
+    el.systemStatusBtn.classList.remove("is-ok", "is-warn", "is-error");
+    el.systemStatusBtn.classList.add(`is-${sum.level}`);
+
+    let tip = t("sys.tip_ok");
+    if (sum.level === "error") {
+      tip = t("sys.tip_error");
+    } else if (sum.level === "warn") {
+      tip = t("sys.tip_warn", { count: sum.updateCount });
+    }
+    el.systemStatusBtn.title = tip;
+    el.systemStatusBtn.setAttribute("aria-label", tip);
+
+    if (el.systemStatusCount) {
+      if (sum.level === "warn" && sum.updateCount > 0) {
+        el.systemStatusCount.textContent = String(sum.updateCount);
+        el.systemStatusCount.classList.remove("hidden");
+      } else {
+        el.systemStatusCount.textContent = "";
+        el.systemStatusCount.classList.add("hidden");
+      }
     }
   }
 
-  function scheduleSilentYtdlpUpdateCheck() {
-    if (!invoke) return;
-    setTimeout(async () => {
-      if (state.isUpdatingYtdlp) return;
-      try {
-        const info = await invoke("check_ytdlp_update");
-        if (info && info.update_available && info.latest_version) {
-          state.ytdlpUpdateAvailable = true;
-          state.ytdlpLatestVersion = info.latest_version;
-          renderEngineBadge();
-        }
-      } catch (_) {
-        // Silent on offline / rate-limit
-      }
-    }, 3000);
+  function createSysSvg(paths, viewBox = "0 0 16 16") {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", viewBox);
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.7");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    for (const d of paths) {
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", d);
+      svg.appendChild(p);
+    }
+    return svg;
   }
 
-  async function runOfficialYtdlpUpdateFlow() {
+  function createSystemComponentRow({
+    iconKind,
+    name,
+    version,
+    statusText,
+    statusLevel,
+    isOkBadge,
+    btnLabel,
+    btnVariant,
+    disabled,
+    onAction,
+  }) {
+    const row = document.createElement("div");
+    row.className = "sys-comp-row" + (statusLevel === "error" ? " is-error" : statusLevel === "warn" ? " is-warn" : "");
+
+    const iconWrap = document.createElement("div");
+    iconWrap.className = "sys-comp-icon";
+    if (iconKind === "app") {
+      const img = document.createElement("img");
+      img.src = "./ampear-logo-flat.png";
+      img.alt = "";
+      img.draggable = false;
+      iconWrap.appendChild(img);
+    } else if (iconKind === "ytdlp") {
+      iconWrap.appendChild(createSysSvg(["M2.5 9.5V6.5", "M5.2 11.5V4.5", "M8 13V3", "M10.8 11V5", "M13.5 9.5V6.5"]));
+    } else {
+      iconWrap.appendChild(createSysSvg(["M9 2L4 9h4l-1 5 5-7H8l1-5Z"]));
+    }
+
+    const info = document.createElement("div");
+    info.className = "sys-comp-info";
+
+    const head = document.createElement("div");
+    head.className = "sys-comp-head";
+
+    const nameEl = document.createElement("span");
+    nameEl.className = "sys-comp-name";
+    nameEl.textContent = name;
+    head.appendChild(nameEl);
+
+    if (version) {
+      const verEl = document.createElement("span");
+      verEl.className = "sys-comp-ver";
+      verEl.textContent = version;
+      head.appendChild(verEl);
+    }
+
+    const stEl = document.createElement("div");
+    stEl.className = "sys-comp-status" + (statusLevel ? ` is-${statusLevel}` : "");
+    stEl.textContent = statusText;
+
+    info.append(head, stEl);
+
+    if (isOkBadge) {
+      const pill = document.createElement("span");
+      pill.className = "sys-comp-ok-pill";
+      pill.appendChild(createSysSvg(["M3.5 8.2L6.6 11.2L12.6 5.2"]));
+      const txt = document.createElement("span");
+      txt.textContent = btnLabel;
+      pill.appendChild(txt);
+      row.append(iconWrap, info, pill);
+      return row;
+    }
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sys-comp-action" + (btnVariant ? ` is-${btnVariant}` : "");
+    btn.textContent = btnLabel;
+    btn.disabled = Boolean(disabled);
+    if (typeof onAction === "function") {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        onAction();
+      });
+    }
+
+    row.append(iconWrap, info, btn);
+    return row;
+  }
+
+  function renderSystemStatusModal() {
+    if (!el.systemStatusModal || !el.sysComponentsList) return;
+    const sum = getSystemStatusSummary();
+
+    if (el.sysModalDot) {
+      el.sysModalDot.classList.remove("is-ok", "is-warn", "is-error");
+      el.sysModalDot.classList.add(`is-${sum.level}`);
+    }
+    if (el.sysModalTitle) el.sysModalTitle.textContent = t("sys.title");
+    if (el.sysModalBanner) {
+      el.sysModalBanner.classList.remove("is-ok", "is-warn", "is-error");
+      el.sysModalBanner.classList.add(`is-${sum.level}`);
+    }
+    if (el.sysModalBannerIcon) {
+      el.sysModalBannerIcon.textContent = "";
+      const paths =
+        sum.level === "error"
+          ? ["M8 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z", "M8 5v3.8", "M8 11.2h.01"]
+          : sum.level === "warn"
+            ? ["M8 2.2L14.2 13.2H1.8Z", "M8 6.1v3.4", "M8 11.5h.01"]
+            : ["M8 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z", "M5.4 8.2L7.2 10L10.8 6.2"];
+      el.sysModalBannerIcon.appendChild(createSysSvg(paths));
+    }
+    if (el.sysModalSubtitle) {
+      el.sysModalSubtitle.textContent =
+        sum.level === "error"
+          ? t("sys.sub_error")
+          : sum.level === "warn"
+            ? t("sys.sub_warn")
+            : t("sys.sub_ok");
+    }
+    if (el.sysCheckAll) {
+      const busy =
+        state.isCheckingSystem ||
+        state.isUpdatingYtdlp ||
+        state.isInstallingJsRuntime ||
+        state.isUpdatingApp;
+      el.sysCheckAll.disabled = busy;
+      el.sysCheckAll.classList.toggle("is-spinning", state.isCheckingSystem);
+      if (el.sysCheckAllLabel) {
+        el.sysCheckAllLabel.textContent = state.isCheckingSystem
+          ? t("sys.checking")
+          : t("sys.check_all");
+      }
+    }
+
+    el.sysComponentsList.textContent = "";
+
+    // 1. AmpEar application row
+    const appInfo = state.appUpdateInfo;
+    const appCur = appInfo?.current_version ? `v${appInfo.current_version}` : "v1.0.0";
+    let appStatus = t("sys.status_ok");
+    let appLevel = "ok";
+    let appOkBadge = true;
+    let appBtnLabel = t("sys.btn_ok");
+    let appBtnVariant = "";
+    let appBtnDisabled = false;
+    if (state.isUpdatingApp) {
+      appStatus = t("sys.status_working");
+      appLevel = "warn";
+      appOkBadge = false;
+      appBtnLabel = t("sys.checking");
+      appBtnDisabled = true;
+    } else if (sum.appUpd && appInfo) {
+      appStatus = t("sys.status_update", { latest: `v${appInfo.latest_version}` });
+      appLevel = "warn";
+      appOkBadge = false;
+      appBtnLabel = appInfo.can_auto_install ? t("sys.btn_update") : t("sys.btn_download");
+      appBtnVariant = "warn";
+      appBtnDisabled = false;
+    }
+    el.sysComponentsList.appendChild(
+      createSystemComponentRow({
+        iconKind: "app",
+        name: t("sys.comp_app"),
+        version: appCur,
+        statusText: appStatus,
+        statusLevel: appLevel,
+        isOkBadge: appOkBadge,
+        btnLabel: appBtnLabel,
+        btnVariant: appBtnVariant,
+        disabled: appBtnDisabled,
+        onAction: () => runOfficialAppUpdateFlow(),
+      })
+    );
+
+    // 2. yt-dlp audio engine row
+    const ytVer = state.ytdlpVersion && state.ytdlpVersion !== "?" ? state.ytdlpVersion : "?";
+    let ytStatus = t("sys.status_ok");
+    let ytLevel = "ok";
+    let ytOkBadge = true;
+    let ytBtnLabel = t("sys.btn_ok");
+    let ytBtnVariant = "";
+    let ytBtnDisabled = false;
+    if (state.isUpdatingYtdlp) {
+      ytStatus = t("sys.status_working");
+      ytLevel = "warn";
+      ytOkBadge = false;
+      ytBtnLabel = t("sys.checking");
+      ytBtnDisabled = true;
+    } else if (state.ytdlpAlertFlag) {
+      ytStatus = t("sys.status_error_ytdlp");
+      ytLevel = "error";
+      ytOkBadge = false;
+      ytBtnLabel = sum.ytdlpUpd ? t("sys.btn_update") : t("sys.btn_reinstall");
+      ytBtnVariant = "error";
+      ytBtnDisabled = false;
+    } else if (sum.ytdlpUpd) {
+      ytStatus = t("sys.status_update", { latest: state.ytdlpLatestVersion });
+      ytLevel = "warn";
+      ytOkBadge = false;
+      ytBtnLabel = t("sys.btn_update");
+      ytBtnVariant = "warn";
+      ytBtnDisabled = false;
+    }
+    el.sysComponentsList.appendChild(
+      createSystemComponentRow({
+        iconKind: "ytdlp",
+        name: t("sys.comp_ytdlp"),
+        version: ytVer,
+        statusText: ytStatus,
+        statusLevel: ytLevel,
+        isOkBadge: ytOkBadge,
+        btnLabel: ytBtnLabel,
+        btnVariant: ytBtnVariant,
+        disabled: ytBtnDisabled,
+        onAction: () => runOfficialYtdlpUpdateFlow(true),
+      })
+    );
+
+    // 3. Deno JS helper row (optional until required or installed)
+    const jsInfo = state.jsRuntimeInfo;
+    const jsVer = jsInfo?.installed
+      ? jsInfo.current_version
+        ? `v${jsInfo.current_version.replace(/^v/i, "")}`
+        : "local"
+      : t("sys.not_installed");
+    let jsStatus = t("sys.status_optional");
+    let jsLevel = "";
+    let jsOkBadge = false;
+    let jsBtnLabel = t("sys.btn_install");
+    let jsBtnVariant = "";
+    let jsBtnDisabled = false;
+    if (state.isInstallingJsRuntime) {
+      jsStatus = t("sys.status_working");
+      jsLevel = "warn";
+      jsBtnLabel = t("sys.checking");
+      jsBtnDisabled = true;
+    } else if (!jsInfo?.installed) {
+      if (state.jsRuntimeRequiredFlag) {
+        jsStatus = t("sys.status_required");
+        jsLevel = "error";
+        jsBtnLabel = t("sys.btn_install_now");
+        jsBtnVariant = "error";
+      } else {
+        jsStatus = t("sys.status_optional");
+        jsLevel = "";
+        jsBtnLabel = t("sys.btn_install");
+        jsBtnVariant = "";
+      }
+      jsBtnDisabled = false;
+    } else if (jsInfo.update_available && jsInfo.latest_version) {
+      jsStatus = t("sys.status_update", { latest: `v${jsInfo.latest_version}` });
+      jsLevel = "warn";
+      jsBtnLabel = t("sys.btn_update");
+      jsBtnVariant = "warn";
+      jsBtnDisabled = false;
+    } else {
+      jsStatus = t("sys.status_ok");
+      jsLevel = "ok";
+      jsOkBadge = true;
+      jsBtnLabel = t("sys.btn_ok");
+    }
+    el.sysComponentsList.appendChild(
+      createSystemComponentRow({
+        iconKind: "js",
+        name: t("sys.comp_js"),
+        version: jsVer,
+        statusText: jsStatus,
+        statusLevel: jsLevel,
+        isOkBadge: jsOkBadge,
+        btnLabel: jsBtnLabel,
+        btnVariant: jsBtnVariant,
+        disabled: jsBtnDisabled,
+        onAction: () => runOfficialJsRuntimeInstallFlow(),
+      })
+    );
+  }
+
+  function renderSystemStatusUI() {
+    renderSystemStatusButton();
+    if (isSystemStatusModalOpen()) {
+      renderSystemStatusModal();
+    }
+  }
+
+  async function refreshAllSystemStatuses(silent = false) {
+    if (!invoke || state.isCheckingSystem) return;
+    state.isCheckingSystem = true;
+    if (!silent) syncLoadingIndicators();
+    renderSystemStatusUI();
+    try {
+      const [ytRes, jsRes, appRes] = await Promise.allSettled([
+        invoke("check_ytdlp_update"),
+        invoke("check_js_runtime_status"),
+        invoke("check_app_update"),
+      ]);
+      if (ytRes.status === "fulfilled" && ytRes.value) {
+        const info = ytRes.value;
+        state.ytdlpUpdateAvailable = Boolean(info.update_available);
+        state.ytdlpLatestVersion = info.update_available ? info.latest_version : null;
+      }
+      if (jsRes.status === "fulfilled" && jsRes.value) {
+        state.jsRuntimeInfo = jsRes.value;
+        if (jsRes.value.installed) {
+          state.jsRuntimeRequiredFlag = false;
+        }
+      }
+      if (appRes.status === "fulfilled" && appRes.value) {
+        state.appUpdateInfo = appRes.value;
+      }
+    } finally {
+      state.isCheckingSystem = false;
+      syncLoadingIndicators();
+      renderSystemStatusUI();
+    }
+  }
+
+  function openSystemStatusModal() {
+    if (!el.systemStatusModal) return;
+    hideContextMenu();
+    closePlaylistPicker();
+    closeTrackPlPopover();
+    renderSystemStatusModal();
+    el.systemStatusModal.classList.remove("hidden");
+    el.systemStatusModal.setAttribute("aria-hidden", "false");
+    // Refresh silently if any component hasn't been checked yet
+    if (!state.appUpdateInfo || !state.jsRuntimeInfo) {
+      refreshAllSystemStatuses(true);
+    }
+  }
+
+  function scheduleSilentSystemChecks() {
+    if (!invoke) return;
+    setTimeout(() => {
+      refreshAllSystemStatuses(true);
+    }, 3200);
+  }
+
+  async function runOfficialYtdlpUpdateFlow(directInstall = false) {
     if (!invoke || state.isUpdatingYtdlp) return;
     const wasPlaying = !el.audio.paused && Boolean(el.audio.src);
     state.isUpdatingYtdlp = true;
     syncLoadingIndicators();
-    setStatus(t("updater.checking"), "loading");
+    setStatus(t(directInstall ? "updater.downloading" : "updater.checking"), "loading");
 
     try {
-      const info = await invoke("check_ytdlp_update");
-      state.isUpdatingYtdlp = false;
-      syncLoadingIndicators();
+      if (!directInstall) {
+        const info = await invoke("check_ytdlp_update");
+        state.isUpdatingYtdlp = false;
+        syncLoadingIndicators();
 
-      if (!info.update_available) {
-        state.ytdlpUpdateAvailable = false;
-        state.ytdlpLatestVersion = null;
-        state.ytdlpAlertFlag = false;
-        renderEngineBadge();
-        const msg = t("updater.up_to_date", { ver: info.latest_version });
-        setStatus(msg, wasPlaying ? "playing" : "");
-        await showInfoModal({
+        if (!info.update_available) {
+          state.ytdlpUpdateAvailable = false;
+          state.ytdlpLatestVersion = null;
+          state.ytdlpAlertFlag = false;
+          renderSystemStatusUI();
+          const msg = t("updater.up_to_date", { ver: info.latest_version });
+          setStatus(msg, wasPlaying ? "playing" : "");
+          await showInfoModal({
+            title: t("updater.title"),
+            message: msg,
+            okLabel: t("dup.ok"),
+          });
+          return;
+        }
+
+        state.ytdlpUpdateAvailable = true;
+        state.ytdlpLatestVersion = info.latest_version;
+        renderSystemStatusUI();
+
+        const confirmed = await askConfirm({
           title: t("updater.title"),
-          message: msg,
-          okLabel: t("dup.ok"),
+          message: t("updater.confirm_msg", {
+            source: info.official_source,
+            current: info.current_version,
+            latest: info.latest_version,
+          }),
+          okLabel: t("updater.confirm_ok"),
+          cancelLabel: t("confirm.cancel"),
+          danger: false,
         });
-        return;
+        if (!confirmed) {
+          setStatus(t("status.ready"), wasPlaying ? "playing" : "");
+          return;
+        }
+
+        state.isUpdatingYtdlp = true;
+        syncLoadingIndicators();
+        setStatus(t("updater.downloading"), "loading");
       }
-
-      state.ytdlpUpdateAvailable = true;
-      state.ytdlpLatestVersion = info.latest_version;
-      renderEngineBadge();
-
-      const confirmed = await askConfirm({
-        title: t("updater.title"),
-        message: t("updater.confirm_msg", {
-          source: info.official_source,
-          current: info.current_version,
-          latest: info.latest_version,
-        }),
-        okLabel: t("updater.confirm_ok"),
-        cancelLabel: t("confirm.cancel"),
-        danger: false,
-      });
-      if (!confirmed) {
-        setStatus(t("status.ready"), wasPlaying ? "playing" : "");
-        return;
-      }
-
-      state.isUpdatingYtdlp = true;
-      syncLoadingIndicators();
-      setStatus(t("updater.downloading"), "loading");
 
       const res = await invoke("update_ytdlp");
       state.ytdlpVersion = res.version;
       state.ytdlpUpdateAvailable = false;
       state.ytdlpLatestVersion = null;
       state.ytdlpAlertFlag = false;
-      renderEngineBadge();
+      renderSystemStatusUI();
       state.streamCache.clear();
       setStatus(
         t("updater.success", { ver: res.version, sha: res.sha256_short }),
@@ -7621,41 +8002,8 @@
     } finally {
       state.isUpdatingYtdlp = false;
       syncLoadingIndicators();
+      renderSystemStatusUI();
     }
-  }
-
-  if (el.engineBadge) {
-    el.engineBadge.addEventListener("click", runOfficialYtdlpUpdateFlow);
-  }
-
-  function renderAppUpdateBadge() {
-    if (!el.appUpdateBadge) return;
-    const info = state.appUpdateInfo;
-    if (!info || !info.update_available || !info.latest_version) {
-      el.appUpdateBadge.classList.add("hidden");
-      return;
-    }
-    el.appUpdateBadge.textContent = `↑ v${info.latest_version}`;
-    const tip = t("tip.app_update", { ver: info.latest_version });
-    el.appUpdateBadge.title = tip;
-    el.appUpdateBadge.setAttribute("aria-label", tip);
-    el.appUpdateBadge.classList.remove("hidden");
-  }
-
-  function scheduleSilentAppUpdateCheck() {
-    if (!invoke) return;
-    setTimeout(async () => {
-      if (state.isUpdatingApp) return;
-      try {
-        const info = await invoke("check_app_update");
-        if (info && info.update_available && info.latest_version) {
-          state.appUpdateInfo = info;
-          renderAppUpdateBadge();
-        }
-      } catch (_) {
-        // Silent on offline / rate-limit
-      }
-    }, 4500);
   }
 
   async function runOfficialAppUpdateFlow() {
@@ -7668,7 +8016,7 @@
     try {
       const info = await invoke("check_app_update");
       state.appUpdateInfo = info;
-      renderAppUpdateBadge();
+      renderSystemStatusUI();
       state.isUpdatingApp = false;
       syncLoadingIndicators();
 
@@ -7692,6 +8040,7 @@
             ? "app_upd.portable_msg"
             : "app_upd.manual_msg";
 
+      closeSystemStatusModal();
       const confirmed = await askConfirm({
         title: t("app_upd.title"),
         message: t(msgKey, {
@@ -7727,12 +8076,16 @@
     } finally {
       state.isUpdatingApp = false;
       syncLoadingIndicators();
+      renderSystemStatusUI();
     }
   }
 
-  if (el.appUpdateBadge) {
-    el.appUpdateBadge.addEventListener("click", runOfficialAppUpdateFlow);
-  }
+  el.systemStatusBtn?.addEventListener("click", openSystemStatusModal);
+  el.sysModalX?.addEventListener("click", closeSystemStatusModal);
+  el.sysCheckAll?.addEventListener("click", () => refreshAllSystemStatuses(false));
+  el.systemStatusModal?.addEventListener("click", (ev) => {
+    if (ev.target === el.systemStatusModal) closeSystemStatusModal();
+  });
 
   function showDeckContextMenu(x, y) {
     const eqOpen = !el.eqPanel.classList.contains("hidden");
@@ -7762,16 +8115,9 @@
       },
       { sep: true },
       {
-        label: t("ctx.check_app_update"),
+        label: t("ctx.system_status"),
         icon: "update",
-        disabled: state.isUpdatingApp,
-        action: () => runOfficialAppUpdateFlow(),
-      },
-      {
-        label: t("ctx.update_ytdlp"),
-        icon: "update",
-        disabled: state.isUpdatingYtdlp,
-        action: () => runOfficialYtdlpUpdateFlow(),
+        action: () => openSystemStatusModal(),
       },
       {
         label: t("ctx.show_tour"),
@@ -9313,6 +9659,11 @@
         closeDiscoverModal();
         return;
       }
+      if (isSystemStatusModalOpen()) {
+        ev.preventDefault();
+        closeSystemStatusModal();
+        return;
+      }
       if (isShortcutsOpen()) {
         ev.preventDefault();
         closeShortcutsModal();
@@ -9341,7 +9692,7 @@
       }
       hideContextMenu();
     }
-    if (activeConfirmResolve || isShortcutsOpen() || isDiscoverModalOpen()) return;
+    if (activeConfirmResolve || isShortcutsOpen() || isDiscoverModalOpen() || isSystemStatusModalOpen()) return;
     const mod = isPrimaryMod(ev);
     if (mod && (ev.key.toLowerCase() === "p" || ev.key.toLowerCase() === "s")) {
       ev.preventDefault();
@@ -9512,14 +9863,13 @@
     try {
       const ver = await invoke("check_ytdlp");
       state.ytdlpVersion = ver;
-      renderEngineBadge();
+      renderSystemStatusUI();
       setStatus(t("status.ready"), "");
-      scheduleSilentYtdlpUpdateCheck();
-      scheduleSilentAppUpdateCheck();
+      scheduleSilentSystemChecks();
     } catch (err) {
       state.ytdlpVersion = "?";
       state.ytdlpAlertFlag = true;
-      renderEngineBadge();
+      renderSystemStatusUI();
       setStatus(String(err), "error");
     }
   }

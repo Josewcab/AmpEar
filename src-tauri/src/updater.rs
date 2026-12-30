@@ -53,6 +53,15 @@ pub struct JsRuntimeInstallResult {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct JsRuntimeStatusInfo {
+    pub installed: bool,
+    pub kind: String,
+    pub current_version: String,
+    pub latest_version: String,
+    pub update_available: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct AppUpdateInfo {
     pub current_version: String,
     pub latest_version: String,
@@ -987,6 +996,60 @@ pub async fn install_official_js_runtime(
         version: verified_ver,
         sha256_short: sha_short,
         installed_path: clean_final_path,
+    })
+}
+
+/// Checks local JS runtime status; performs ZERO network calls when no runtime is installed.
+pub async fn check_official_js_runtime_status(
+    current_runtime: Option<&(String, PathBuf)>,
+    perf: &PerfLogger,
+) -> Result<JsRuntimeStatusInfo, String> {
+    let Some((kind, bin_path)) = current_runtime else {
+        return Ok(JsRuntimeStatusInfo {
+            installed: false,
+            kind: String::new(),
+            current_version: String::new(),
+            latest_version: String::new(),
+            update_available: false,
+        });
+    };
+
+    if kind != "deno" {
+        return Ok(JsRuntimeStatusInfo {
+            installed: true,
+            kind: kind.clone(),
+            current_version: "local".to_string(),
+            latest_version: String::new(),
+            update_available: false,
+        });
+    }
+
+    let t0 = Instant::now();
+    let current_ver = check_deno_binary_version(bin_path)
+        .await
+        .unwrap_or_else(|_| "unknown".to_string());
+    let client = build_official_client()?;
+    let release = fetch_official_deno_release(&client).await?;
+    let latest_clean = release.tag.trim_start_matches('v').to_string();
+    let update_available = version_is_newer(&current_ver, &latest_clean);
+
+    perf.log(
+        "js_runtime.update.check",
+        &format!(
+            "kind=deno current={} latest={} available={} ms={}",
+            current_ver,
+            latest_clean,
+            update_available,
+            t0.elapsed().as_millis()
+        ),
+    );
+
+    Ok(JsRuntimeStatusInfo {
+        installed: true,
+        kind: "deno".to_string(),
+        current_version: current_ver,
+        latest_version: latest_clean,
+        update_available,
     })
 }
 
