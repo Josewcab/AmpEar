@@ -96,6 +96,20 @@ npm run build:portable
 
 ---
 
+## Especificación técnica del motor «Descubrir» (*Selfish Seed Radio*)
+
+Las radios musicales tradicionales sin perfil de usuario suelen derivar en pocos saltos hacia éxitos virales ajenos o versiones basura porque tratan la similitud entre artistas como transitiva ($A \to B \to F \implies A \sim F$). Para resolverlo sin cuentas, sin historial ni modelos de IA, AmpEar implementa un motor determinista en Rust basado en cinco pilares:
+
+1. **Grafo de «Semilla Egoísta» ([`seed_graph.rs`](src-tauri/src/seed_graph.rs)):** mantiene la semilla $A$ inmutable, separa el descubrimiento multi-profundidad ($A \to B \to F$) de la validación directa contra la semilla ($F \to A$) y poda cualquier nodo `NoDirectEdge` antes de que pueda expandir deriva.
+2. **Consenso taxonómico multi-fuente sin cuentas ([`tag_providers.rs`](src-tauri/src/tag_providers.rs), [`discover_ranker.rs`](src-tauri/src/discover_ranker.rs)):** fusiona Wikidata (`P136`/`P434`), MusicBrainz, iTunes y consenso de vecinos separando estrictamente `own_tags` de `neighborhood_tags`, eliminando paraguas ajenos y aplicando *tail guard* en listas extensas.
+3. **Ranker agnóstico *depth-free* y corrección viral ([`artist_radio.rs`](src-tauri/src/artist_radio.rs)):** puntúa cada artista mediante $\text{Score}(x) = G(x) + A(x) + C(x) + S(x)$ con audiencia logarítmica suave, corrección en la misma unidad para éxitos virales únicos (`correct_viral_audience`), consenso ponderado con rendimientos decrecientes y guarda contra mega-hubs.
+4. **Muestreo exponencial suave + higiene de pistas:** filtra ruido marginal antes de indexar y muestrea con $w(i) = \exp(-i / \max(8, 0.30 N)) / (1 + 0.5 \cdot \text{played}_{30})$, *cooldown* adaptativo y democión automática de directos, acústicos, remixes de club y colaboraciones con artistas fuera del pool.
+5. **Verificación reproducible:** cada invariante está cubierta por tests deterministas offline (`cargo test`).
+
+> 📄 **Documento técnico completo (fórmulas, invariantes, diagramas, trade-offs y trazabilidad con los tests):** [**`DISCOVER_ALGORITHM.md`**](DISCOVER_ALGORITHM.md) ([English version](DISCOVER_ALGORITHM.en.md)) · **Citación académica/técnica:** [`CITATION.cff`](CITATION.cff).
+
+---
+
 ## Arquitectura de carga y reproducción (Referencia para cambiar de motor)
 
 Si en el futuro hiciera falta sustituir `yt-dlp` por otra librería, extractor nativo o binario externo, la arquitectura está desacoplada en **4 etapas independientes**:

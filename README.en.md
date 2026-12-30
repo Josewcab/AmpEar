@@ -92,6 +92,20 @@ npm run build:portable
 
 ---
 
+## Technical Specification: "Discover" Engine (*Selfish Seed Radio*)
+
+Conventional zero-account song radios drift toward unrelated viral hits or noisy uploads within a few hops because they treat artist similarity as transitive ($A \to B \to F \implies A \sim F$). To solve this without accounts, behavioral profiling, or neural recommenders, AmpEar implements a deterministic Rust engine built on five pillars:
+
+1. **"Selfish Seed" Artist Graph ([`seed_graph.rs`](src-tauri/src/seed_graph.rs)):** keeps seed $A$ immutable, decouples multi-depth candidate discovery ($A \to B \to F$) from direct seed validation ($F \to A$), and prunes `NoDirectEdge` nodes so drift chains terminate immediately.
+2. **Zero-Account Multi-Source Taxonomic Consensus ([`tag_providers.rs`](src-tauri/src/tag_providers.rs), [`discover_ranker.rs`](src-tauri/src/discover_ranker.rs)):** fuses Wikidata (`P136`/`P434`), MusicBrainz, iTunes, and peer consensus while strictly separating `own_tags` from `neighborhood_tags`, pruning foreign umbrellas, and guarding sprawling genre lists (*tail matches*).
+3. **Depth-Free Agnostic Artist Ranker & Viral Correction ([`artist_radio.rs`](src-tauri/src/artist_radio.rs)):** scores each artist via $\text{Score}(x) = G(x) + A(x) + C(x) + S(x)$ with smooth logarithmic audience scaling, same-unit single-viral-hit correction (`correct_viral_audience`), diminishing-returns weighted consensus, and a mega-hub outlier guard.
+4. **Smooth Exponential Rank Sampling & Clean Track Curation:** applies an intrinsic eligibility gate before sampling with $w(i) = \exp(-i / \max(8, 0.30 N)) / (1 + 0.5 \cdot \text{played}_{30})$, adaptive recency cooldown, and automatic demotion of live/acoustic/club-remix alternates and off-scene guest collaborations.
+5. **Reproducible Verification:** every invariant and scoring rule is covered by deterministic offline unit tests (`cargo test`).
+
+> 📄 **Full technical specification (formulas, formal invariants, diagrams, design trade-offs, and test traceability):** [**`DISCOVER_ALGORITHM.en.md`**](DISCOVER_ALGORITHM.en.md) ([Versión en español](DISCOVER_ALGORITHM.md)) · **Citation metadata:** [`CITATION.cff`](CITATION.cff).
+
+---
+
 ## Audio Loading & Playback Architecture (Reference for Future Extractors)
 
 If `yt-dlp` ever needs to be swapped for another extractor or native library, the pipeline is decoupled into **4 independent stages**:

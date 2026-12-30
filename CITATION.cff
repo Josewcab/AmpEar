@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+title: "AmpEar: Zero-Account Seed-Anchored Music Discovery Engine and Retro Desktop Audio Player"
+message: "If you use or reference AmpEar or its Selfish Seed music discovery algorithm in your software or research, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: "Cabrera"
+    given-names: "Jose"
+    alias: "AmaruDev"
+repository-code: "https://github.com/Josewcab/AmpEar"
+url: "https://josewcab.github.io/AmpEar/"
+license: "GPL-3.0-or-later"
+version: "1.0.0"
+date-released: "2026-12-30"
+abstract: >-
+  AmpEar is a local-first, zero-account desktop audio player built with Tauri v2 (Rust)
+  featuring a deterministic seed-anchored music discovery engine (SeedAnchoredGraph,
+  multi-source taxonomic consensus, depth-free agnostic artist ranking, single-viral-hit
+  audience correction, and smooth exponential rank sampling).
+keywords:
+  - music-information-retrieval
+  - music-recommendation
+  - graph-algorithms
+  - zero-account
+  - privacy-preserving
+  - rust
+  - tauri
+  - desktop-audio-player
