@@ -33,8 +33,8 @@ Built with **Tauri v2 (Rust)** on the backend and **pure HTML / CSS / JavaScript
       <sub><strong>Official Skin + 🔥 Discover Mode</strong> (live consensus tags & technical LCD)</sub>
     </td>
     <td align="center" width="50%">
-      <img src="assets/screenshots/ampear-official-eq.jpg" alt="AmpEar — 10-band graphic equalizer" width="340" /><br />
-      <sub><strong>10-Band Graphic Equalizer</strong> (32-bit float Web Audio + live curve)</sub>
+      <img src="assets/screenshots/ampear-classic-eq.jpg" alt="AmpEar — Classic skin and 10-band graphic equalizer" width="340" /><br />
+      <sub><strong>Classic Skin + 10-Band Equalizer</strong> (32-bit float Web Audio + live curve)</sub>
     </td>
   </tr>
 </table>

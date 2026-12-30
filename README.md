@@ -33,8 +33,8 @@ Construido con **Tauri v2 (Rust)** en el backend y **HTML / CSS / JavaScript pur
       <sub><strong>Skin Official + Modo 🔥 Descubrir</strong> (tags en vivo y visor técnico)</sub>
     </td>
     <td align="center" width="50%">
-      <img src="assets/screenshots/ampear-official-eq.jpg" alt="AmpEar — Ecualizador gráfico de 10 bandas" width="340" /><br />
-      <sub><strong>Ecualizador gráfico de 10 bandas</strong> (Web Audio 32-bit float + curva en vivo)</sub>
+      <img src="assets/screenshots/ampear-classic-eq.jpg" alt="AmpEar — Skin Classic y ecualizador gráfico de 10 bandas" width="340" /><br />
+      <sub><strong>Skin Classic + Ecualizador de 10 bandas</strong> (Web Audio 32-bit float + curva en vivo)</sub>
     </td>
   </tr>
 </table>
