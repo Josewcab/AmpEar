@@ -1,10 +1,43 @@
-> **Idioma:** **Español** | [English](README.en.md) · **Web oficial:** [josewcab.github.io/AmpEar](https://josewcab.github.io/AmpEar/)
+<p align="center">
+  <img src="docs/ampear-logo.png" alt="AmpEar" width="92" />
+</p>
 
-# AmpEar
+<h1 align="center">AmpEar</h1>
+
+<p align="center">
+  <strong>Reproductor de escritorio ultraligero con estética retro de los 2000, privacidad local y motor de radio «Semilla Egoísta».</strong>
+</p>
+
+<p align="center">
+  <strong>Español</strong> · <a href="README.en.md">English</a>
+  &nbsp;|&nbsp;
+  <a href="https://josewcab.github.io/AmpEar/"><strong>🌐 Web y demo interactiva</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Josewcab/AmpEar/releases/latest"><strong>⬇️ Descargar v1.0.0</strong></a>
+  &nbsp;·&nbsp;
+  <a href="DISCOVER_ALGORITHM.md">📄 Algoritmo Descubrir</a>
+  &nbsp;·&nbsp;
+  <a href="SKINS_GUIDE.md">🎨 Guía de Skins</a>
+  &nbsp;·&nbsp;
+  <a href="LICENSE">⚖️ GPLv3</a>
+</p>
 
 Reproductor de escritorio ligero y minimalista inspirado en los reproductores clásicos de los 2000, con enfoque de privacidad local: reproduce archivos de audio locales (`MP3, FLAC, WAV, OGG, M4A, OPUS`) y enlaces de audio web públicos compatibles con `yt-dlp`, **sin distracciones, sin cuentas y sin telemetría**.
 
 Construido con **Tauri v2 (Rust)** en el backend y **HTML / CSS / JavaScript puro** (sin frameworks ni CDNs) en el frontend.
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/ampear-official-discover.jpg" alt="AmpEar — Skin Official y modo Descubrir" width="340" /><br />
+      <sub><strong>Skin Official + Modo 🔥 Descubrir</strong> (tags en vivo y visor técnico)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/ampear-official-eq.jpg" alt="AmpEar — Ecualizador gráfico de 10 bandas" width="340" /><br />
+      <sub><strong>Ecualizador gráfico de 10 bandas</strong> (Web Audio 32-bit float + curva en vivo)</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 

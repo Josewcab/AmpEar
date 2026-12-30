@@ -1,10 +1,43 @@
-> **Language:** [Español](README.md) | **English** · **Website:** [josewcab.github.io/AmpEar](https://josewcab.github.io/AmpEar/)
+<p align="center">
+  <img src="docs/ampear-logo.png" alt="AmpEar" width="92" />
+</p>
 
-# AmpEar
+<h1 align="center">AmpEar</h1>
+
+<p align="center">
+  <strong>Ultralight retro 2000s-inspired desktop audio player with local-first privacy and a zero-account "Selfish Seed" radio engine.</strong>
+</p>
+
+<p align="center">
+  <a href="README.md">Español</a> · <strong>English</strong>
+  &nbsp;|&nbsp;
+  <a href="https://josewcab.github.io/AmpEar/"><strong>🌐 Website & Live Demo</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Josewcab/AmpEar/releases/latest"><strong>⬇️ Download v1.0.0</strong></a>
+  &nbsp;·&nbsp;
+  <a href="DISCOVER_ALGORITHM.en.md">📄 Discover Algorithm</a>
+  &nbsp;·&nbsp;
+  <a href="SKINS_GUIDE.en.md">🎨 Skins Guide</a>
+  &nbsp;·&nbsp;
+  <a href="LICENSE">⚖️ GPLv3</a>
+</p>
 
 A lightweight, minimalist desktop audio player inspired by classic 2000s players with a local-first privacy architecture: play local audio files (`MP3, FLAC, WAV, OGG, M4A, OPUS`) and public web audio links supported by `yt-dlp` **without distractions, accounts, or telemetry**.
 
 Built with **Tauri v2 (Rust)** on the backend and **pure HTML / CSS / JavaScript** (zero frontend frameworks, zero CDNs) on the frontend.
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/ampear-official-discover.jpg" alt="AmpEar — Official skin and Discover mode" width="340" /><br />
+      <sub><strong>Official Skin + 🔥 Discover Mode</strong> (live consensus tags & technical LCD)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/ampear-official-eq.jpg" alt="AmpEar — 10-band graphic equalizer" width="340" /><br />
+      <sub><strong>10-Band Graphic Equalizer</strong> (32-bit float Web Audio + live curve)</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
