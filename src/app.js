@@ -1696,6 +1696,40 @@
     }
   }
 
+  function createPlaylistPickerSvg(kind) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.7");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    const paths =
+      kind === "playing"
+        ? ["M3.2 10.5V7.5", "M6.4 12.2V4.2", "M9.6 11.4V6.2", "M12.8 10.5V8.2"]
+        : kind === "plus"
+          ? ["M8 3.2v9.6", "M3.2 8h9.6"]
+          : kind === "check"
+            ? ["M3.5 8.4L6.6 11.4L12.6 5.2"]
+            : ["M2.6 4.4h7.4", "M2.6 8h6.2", "M2.6 11.6h4.8", "M11.6 11.6V6.4l2.4-.7"];
+    for (const d of paths) {
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", d);
+      svg.appendChild(p);
+    }
+    if (kind === "list") {
+      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      c.setAttribute("cx", "10.3");
+      c.setAttribute("cy", "11.8");
+      c.setAttribute("r", "1.3");
+      c.setAttribute("fill", "currentColor");
+      c.setAttribute("stroke", "none");
+      svg.appendChild(c);
+    }
+    return svg;
+  }
+
   function renderPlaylistPickerMenu() {
     if (!el.plPickerMenu) return;
     const normals = getNormalPlaylists();
@@ -1710,6 +1744,20 @@
         normals.findIndex((p) => p.id === state.activePlaylistId)
       );
     }
+
+    const header = document.createElement("div");
+    header.className = "pl-picker-header";
+    const hdrTitle = document.createElement("span");
+    hdrTitle.className = "pl-picker-header-title";
+    hdrTitle.textContent = "PLAYLISTS";
+    const hdrBadge = document.createElement("span");
+    hdrBadge.className = "pl-picker-header-count";
+    hdrBadge.textContent = String(normals.length);
+    header.append(hdrTitle, hdrBadge);
+    el.plPickerMenu.appendChild(header);
+
+    const list = document.createElement("div");
+    list.className = "pl-picker-list";
 
     const isAudioPlaying = !el.audio.paused && Boolean(el.audio.src);
     normals.forEach((pl, idx) => {
@@ -1727,19 +1775,45 @@
         (isPlayingHere ? " is-playing" : "") +
         (isFocused ? " is-focused" : "");
 
-      const glyph = document.createElement("span");
-      glyph.className = "pl-picker-glyph";
-      glyph.textContent = isPlayingHere ? "▶" : isActive ? "●" : "";
+      const iconWrap = document.createElement("span");
+      iconWrap.className = "pl-picker-icon";
+      iconWrap.appendChild(createPlaylistPickerSvg(isPlayingHere ? "playing" : "list"));
+
+      const info = document.createElement("span");
+      info.className = "pl-picker-info";
 
       const name = document.createElement("span");
       name.className = "pl-picker-name";
       name.textContent = pl.name;
+      info.appendChild(name);
 
       const meta = document.createElement("span");
       meta.className = "pl-picker-meta";
-      meta.textContent = formatPlaylistSummaryMeta(pl);
 
-      btn.append(glyph, name, meta);
+      const totalSec = pl.tracks.reduce(
+        (acc, tr) => acc + (Number.isFinite(tr.duration) && tr.duration > 0 ? tr.duration : 0),
+        0
+      );
+      if (totalSec > 0) {
+        const durEl = document.createElement("span");
+        durEl.className = "pl-picker-dur";
+        durEl.textContent = formatTime(totalSec);
+        meta.appendChild(durEl);
+      }
+
+      const countEl = document.createElement("span");
+      countEl.className = "pl-picker-count";
+      countEl.textContent = String(pl.tracks.length);
+      meta.appendChild(countEl);
+
+      if (isActive) {
+        const checkWrap = document.createElement("span");
+        checkWrap.className = "pl-picker-check";
+        checkWrap.appendChild(createPlaylistPickerSvg("check"));
+        meta.appendChild(checkWrap);
+      }
+
+      btn.append(iconWrap, info, meta);
       btn.addEventListener("mouseenter", () => {
         state.plPickerFocusIdx = idx;
         el.plPickerMenu
@@ -1755,8 +1829,10 @@
         }
       });
 
-      el.plPickerMenu.appendChild(btn);
+      list.appendChild(btn);
     });
+
+    el.plPickerMenu.appendChild(list);
 
     const footer = document.createElement("div");
     footer.className = "pl-picker-footer";
@@ -1766,7 +1842,7 @@
     const plus = document.createElement("span");
     plus.className = "pl-picker-new-plus";
     plus.setAttribute("aria-hidden", "true");
-    plus.textContent = "+";
+    plus.appendChild(createPlaylistPickerSvg("plus"));
     const label = document.createElement("span");
     label.textContent = t("tip.new_pl");
     newBtn.append(plus, label);
@@ -9573,6 +9649,7 @@
   function closeOnboardingTour(markCompleted = true) {
     if (!state.tourActive) return;
     state.tourActive = false;
+    document.body.classList.remove("tour-active");
     exitTourDemoSandbox();
     setTourEqOpen(state.tourSavedEqOpen);
     if (el.tourOverlay) {
@@ -9601,6 +9678,7 @@
       await togglePlaylistShade(false);
     }
     state.tourActive = true;
+    document.body.classList.add("tour-active");
     state.tourStepIndex = 0;
     el.tourOverlay.classList.remove("hidden");
     el.tourOverlay.setAttribute("aria-hidden", "false");
@@ -10105,6 +10183,36 @@
   });
 
   // Bootstrap
+  const SPLASH_MIN_MS = 1050;
+  const splashStartMs = performance.now();
+  let splashDismissPromise = null;
+
+  function dismissStartupSplash() {
+    if (splashDismissPromise) return splashDismissPromise;
+    const splashEl = document.getElementById("startup-splash");
+    if (!splashEl || splashEl.classList.contains("hidden")) {
+      splashDismissPromise = Promise.resolve();
+      return splashDismissPromise;
+    }
+    const elapsed = performance.now() - splashStartMs;
+    const waitMs = Math.max(0, Math.round(SPLASH_MIN_MS - elapsed));
+    splashDismissPromise = new Promise((resolve) => {
+      setTimeout(() => {
+        splashEl.classList.add("is-leaving");
+        setTimeout(() => {
+          splashEl.classList.add("hidden");
+          resolve();
+        }, 360);
+      }, waitMs);
+    });
+    return splashDismissPromise;
+  }
+
+  // Failsafe so the splash screen can never remain stuck
+  setTimeout(() => {
+    dismissStartupSplash();
+  }, 2800);
+
   async function init() {
     buildEqUI();
     startVisualizerLoop();
@@ -10219,14 +10327,6 @@
     updateModeButtons();
     await initSkins();
 
-    if (!state.tourCompleted) {
-      setTimeout(() => {
-        if (!state.tourCompleted && !state.tourActive) {
-          startOnboardingTour();
-        }
-      }, 450);
-    }
-
     try {
       const ver = await invoke("check_ytdlp");
       state.ytdlpVersion = ver;
@@ -10238,6 +10338,16 @@
       state.ytdlpAlertFlag = true;
       renderSystemStatusUI();
       setStatus(String(err), "error");
+    }
+
+    await dismissStartupSplash();
+
+    if (!state.tourCompleted) {
+      setTimeout(() => {
+        if (!state.tourCompleted && !state.tourActive) {
+          startOnboardingTour();
+        }
+      }, 220);
     }
   }
 

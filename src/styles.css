@@ -1888,137 +1888,266 @@ body {
 
 .pl-picker-menu {
   position: absolute;
-  top: calc(100% + 2px);
+  top: calc(100% + 4px);
   left: 8px;
-  min-width: 224px;
-  max-width: 288px;
-  max-height: 230px;
-  overflow-y: auto;
+  min-width: 244px;
+  max-width: 296px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   z-index: 10020;
-  padding: 5px;
-  border-radius: calc(var(--radius) + 4px);
+  padding: 0;
+  border-radius: calc(var(--radius) + 6px);
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--surface-elev) 72%, var(--surface)) 0%,
+    color-mix(in srgb, var(--surface-elev) 78%, var(--surface)) 0%,
     var(--surface) 100%
   );
   color: var(--text);
-  border: 1px solid var(--search-glow-border);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
   box-shadow:
-    0 12px 28px var(--search-shadow-drop),
-    0 0 0 1px var(--search-glow-inner),
-    0 0 14px var(--search-glow-outer),
-    inset 0 0 10px var(--search-glow-inner),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  scrollbar-width: thin;
-  scrollbar-color: var(--chassis-hi) transparent;
+    0 16px 34px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
   transform-origin: top left;
-  animation: ampear-menu-pop 0.11s ease-out;
+  animation: ampear-menu-pop 0.13s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pl-picker-menu.hidden {
   display: none;
 }
 
+.pl-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px 6px;
+  background: color-mix(in srgb, var(--chassis) 72%, var(--surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+}
+
+.pl-picker-header-title {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  color: var(--text-muted);
+}
+
+.pl-picker-header-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 15px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-elev) 85%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.pl-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px;
+  max-height: 196px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--chassis-hi) transparent;
+}
+
 .pl-picker-item {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  border: none;
-  border-left: 2px solid transparent;
-  border-radius: 4px;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-muted);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 11.2px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: background 0.1s, color 0.1s, border-color 0.1s;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
 .pl-picker-item:hover,
 .pl-picker-item.is-focused {
-  background: var(--accent-dim);
+  background: color-mix(in srgb, var(--surface-elev) 88%, var(--accent-dim));
+  border-color: color-mix(in srgb, var(--border) 85%, transparent);
   color: var(--text);
 }
 
 .pl-picker-item.is-active {
-  background: color-mix(in srgb, var(--accent) 16%, var(--chassis));
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-elev));
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
   color: var(--text);
   font-weight: 600;
-  border-left-color: var(--tab-active-accent, var(--accent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-.pl-picker-glyph {
-  width: 10px;
+.pl-picker-item.is-active:hover,
+.pl-picker-item.is-active.is-focused {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-elev));
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.pl-picker-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
   flex-shrink: 0;
-  font-size: 9px;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--chassis) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
   color: var(--text-muted);
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
-.pl-picker-item.is-playing .pl-picker-glyph {
+.pl-picker-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.pl-picker-item:hover .pl-picker-icon,
+.pl-picker-item.is-focused .pl-picker-icon {
+  color: var(--text);
+}
+
+.pl-picker-item.is-active .pl-picker-icon,
+.pl-picker-item.is-playing .pl-picker-icon {
+  background: color-mix(in srgb, var(--accent) 16%, var(--chassis));
+  border-color: color-mix(in srgb, var(--accent) 46%, transparent);
   color: var(--accent);
 }
 
-.pl-picker-name {
+.pl-picker-info {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pl-picker-name {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.25;
 }
 
 .pl-picker-meta {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pl-picker-dur {
   font-family: var(--font-mono);
   font-size: 9.5px;
   color: var(--text-muted);
-  opacity: 0.85;
+  opacity: 0.78;
 }
 
-.pl-picker-item.is-playing .pl-picker-meta {
+.pl-picker-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chassis) 85%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.pl-picker-item.is-active .pl-picker-count,
+.pl-picker-item.is-playing .pl-picker-count {
+  background: color-mix(in srgb, var(--accent) 14%, var(--chassis));
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
   color: var(--accent);
-  opacity: 1;
+}
+
+.pl-picker-item.is-playing .pl-picker-dur {
+  color: var(--accent);
+  opacity: 0.95;
+}
+
+.pl-picker-check {
+  width: 13px;
+  height: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.pl-picker-check svg {
+  width: 12px;
+  height: 12px;
 }
 
 .pl-picker-footer {
-  margin-top: 3px;
-  padding-top: 4px;
-  border-top: 1px solid var(--border);
+  padding: 6px;
+  background: color-mix(in srgb, var(--chassis) 72%, var(--surface));
+  border-top: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
 }
 
 .pl-picker-new-btn {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   width: 100%;
-  padding: 5px 8px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
+  padding: 6px 10px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 44%, var(--border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
   color: var(--accent);
   font-family: var(--font-ui);
-  font-size: 10.5px;
+  font-size: 10.8px;
   font-weight: 700;
   cursor: pointer;
-  text-align: left;
-  transition: background 0.12s, border-color 0.12s;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
 }
 
 .pl-picker-new-btn:hover {
-  background: var(--accent-dim);
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 68%, transparent);
+}
+
+.pl-picker-new-btn:active {
+  transform: translateY(1px);
 }
 
 .pl-picker-new-plus {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pl-picker-new-plus svg {
+  width: 12px;
+  height: 12px;
 }
 
 .pl-bar-right {
@@ -5066,6 +5195,13 @@ body {
   animation: miniSteelArmor 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+body.tour-active .pl-picker-menu,
+body.tour-active .ctx-menu,
+body.tour-active .track-pl-popover,
+body.tour-active .tour-skin-menu {
+  animation: none;
+}
+
 .tour-skin-menu {
   position: fixed;
   z-index: 10045;
@@ -5156,4 +5292,174 @@ body {
   background: rgba(255, 107, 107, 0.16);
   color: #ff8080;
   border-color: rgba(255, 107, 107, 0.5);
+}
+
+/* =========================================================
+   Startup Brand Splash Screen
+   ========================================================= */
+.startup-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(253, 195, 0, 0.14) 0%, rgba(254, 148, 0, 0.04) 28%, rgba(6, 6, 8, 0.98) 64%),
+    #050507;
+  border: 1px solid rgba(253, 195, 0, 0.24);
+  opacity: 1;
+  transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.startup-splash.is-leaving {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+.startup-splash.hidden {
+  display: none;
+}
+
+.splash-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  animation: splashEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes splashEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.splash-logo-wrap {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 24px;
+}
+
+.splash-aura {
+  position: absolute;
+  inset: -18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(253, 195, 0, 0.34) 0%, rgba(254, 148, 0, 0.12) 45%, transparent 72%);
+  filter: blur(12px);
+  animation: splashAuraPulse 1.4s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes splashAuraPulse {
+  from {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+.splash-logo {
+  position: relative;
+  z-index: 1;
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 18px rgba(253, 195, 0, 0.28));
+  pointer-events: none;
+}
+
+.splash-logo-wrap::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  z-index: 2;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 245, 196, 0.32) 50%,
+    transparent 65%
+  );
+  transform: translateX(-120%);
+  animation: splashGlint 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.22s forwards;
+  pointer-events: none;
+}
+
+@keyframes splashGlint {
+  to {
+    transform: translateX(120%);
+  }
+}
+
+.splash-brand {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 5.5px;
+  padding-left: 5.5px;
+  color: #f1f1f1;
+  text-shadow: 0 0 14px rgba(253, 195, 0, 0.28);
+}
+
+.splash-bar {
+  width: 108px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  box-shadow: inset 0 0 2px rgba(0, 0, 0, 0.6);
+}
+
+.splash-bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #fdc300 0%, #fe9400 70%, #fff0a8 100%);
+  box-shadow: 0 0 10px rgba(253, 195, 0, 0.65);
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: splashBarFill 0.98s cubic-bezier(0.22, 0.85, 0.35, 1) 0.08s forwards;
+}
+
+@keyframes splashBarFill {
+  0% {
+    transform: scaleX(0);
+  }
+  55% {
+    transform: scaleX(0.76);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-center,
+  .splash-aura,
+  .splash-logo-wrap::after {
+    animation: none;
+  }
+  .splash-bar-fill {
+    animation: none;
+    transform: scaleX(1);
+  }
+  .startup-splash.is-leaving {
+    transform: none;
+  }
 }

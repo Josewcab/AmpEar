@@ -8,6 +8,20 @@
     <style id="skin-style"></style>
   </head>
   <body>
+    <!-- Startup Brand Splash (covers initial paint while state, skin & engine load) -->
+    <div id="startup-splash" class="startup-splash" data-tauri-drag-region aria-hidden="true">
+      <div class="splash-center" data-tauri-drag-region>
+        <div class="splash-logo-wrap" data-tauri-drag-region>
+          <span class="splash-aura" aria-hidden="true"></span>
+          <img class="splash-logo" src="./ampear-logo.png" alt="AmpEar" draggable="false" />
+        </div>
+        <div class="splash-brand" data-tauri-drag-region>AMPEAR</div>
+        <div class="splash-bar" aria-hidden="true">
+          <span class="splash-bar-fill"></span>
+        </div>
+      </div>
+    </div>
+
     <div id="app" class="player-shell">
       <!-- Top Classic Main Module -->
       <section class="main-module">
