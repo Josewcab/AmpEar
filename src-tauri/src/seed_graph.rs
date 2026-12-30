@@ -304,6 +304,7 @@ impl SeedAnchoredGraph {
         NodeStatus::Accepted
     }
 
+    #[cfg(test)]
     pub fn has_retried(&self, key: &str) -> bool {
         self.retried_nodes.contains(key)
     }

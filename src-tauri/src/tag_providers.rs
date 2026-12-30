@@ -656,6 +656,7 @@ pub fn extract_wikidata_genre_qids(bytes: &[u8], artist_qid: &str) -> Vec<String
     }
 }
 
+#[cfg(test)]
 pub fn parse_wikidata_genre_labels(bytes: &[u8], ordered_qids: &[String]) -> Vec<String> {
     let Ok(val) = serde_json::from_slice::<serde_json::Value>(bytes) else {
         return Vec::new();

@@ -1951,6 +1951,7 @@ pub struct PoolArtist {
 /// `T4` LB-only doubtful awaiting `F -> A` YTM check -> `T5` YTM level-2 single recommender.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CandidateTier {
+    #[cfg_attr(not(test), allow(dead_code))]
     T1YtmSeed = 1,
     T2LbTop15 = 2,
     T3YtmConsensus = 3,

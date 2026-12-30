@@ -1138,6 +1138,7 @@ impl DiscoverRanker {
 
     /// Evaluates how well an artist's verified genres fit the station's active/manual tags
     /// (single source of truth shared between `DiscoverRanker::curate` and `artist_radio`).
+    #[cfg(test)]
     pub fn evaluate_artist_style(
         artist_tags: &[String],
         active_tags: &[String],
