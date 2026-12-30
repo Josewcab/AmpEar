@@ -2188,8 +2188,9 @@ pub async fn fetch_related_music(
     // -> each band's official `Top Songs`). Falls back automatically to `/next` Mix for
     // uncataloged tracks, anime OSTs, manual tag steering, or Free mode!
     if strict_mode && !has_manual_tags {
+        let radio_seed_id = anchor_id.unwrap_or(seed_id);
         if let Some(batch) = crate::artist_radio::fetch_artist_radio_hits(
-            seed_id,
+            radio_seed_id,
             seed_title,
             seed_artist,
             tags,

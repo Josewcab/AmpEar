@@ -62,7 +62,7 @@ pub struct DiscoverOptions<'a> {
     pub seed_artist: Option<&'a str>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum ArtistStyleFit {
     Clash = 0,
     Unknown = 1,
@@ -73,7 +73,7 @@ pub enum ArtistStyleFit {
 
 /// Structured station tag profile separating immutable seed-own genres (`own_tags`) from
 /// gradual-weight peer neighborhood genres (`neighborhood_tags`).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct StationTagProfile {
     pub own_tags: Vec<String>,
     pub manual_tags: Vec<String>,

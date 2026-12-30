@@ -1161,6 +1161,11 @@ fn update_os_media_state(state: State<'_, AppState>, payload: OsMediaStatePayloa
 }
 
 #[tauri::command]
+fn clear_discover_pool_cache() {
+    artist_radio::clear_persistent_discover_pool();
+}
+
+#[tauri::command]
 fn export_playlist_file(
     state: State<'_, AppState>,
     name: String,
@@ -1178,6 +1183,7 @@ pub fn run() {
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
             let perf = PerfLogger::new(&dirs.data_dir)
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+            artist_radio::init_persistent_pool_dir(&dirs.data_dir, &perf);
             let js_tag = dirs
                 .js_runtime
                 .as_ref()
@@ -1237,6 +1243,7 @@ pub fn run() {
             refine_discover_tags,
             discover_related,
             discover_pool_ready,
+            clear_discover_pool_cache,
             resolve_clean_audio_track,
             resolve_playlist,
             prepare_track,

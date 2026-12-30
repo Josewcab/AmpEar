@@ -196,7 +196,8 @@
     muted: false,
     shuffle: false,
     repeatMode: "all", // "none" | "all" | "one"
-    repeatTrack: null, // Ephemeral { playlistId, trackId } — auto-clears on manual track change
+    repeatModeBeforeOne: "all", // Remembered non-one repeat mode ("none" | "all") restored when RPT 1 ends
+    repeatTrack: null, // Unified with RPT 1: { playlistId, trackId } — auto-clears on manual track change
     eqEnabled: true,
     eqLimiter: true,
     eqPreamp: 0.0,
@@ -252,6 +253,7 @@
     discoverSearchSeq: 0,
     discoverStrict: true,
     discoverTags: [],
+    discoverSeedTrack: null,
     tourCompleted: false,
     tourActive: false,
     tourStepIndex: 0,
@@ -1407,7 +1409,7 @@
           volume: state.volume,
           balance: state.balance,
           shuffle: state.shuffle,
-          repeat_mode: state.repeatMode,
+          repeat_mode: state.repeatMode === "one" ? state.repeatModeBeforeOne || "all" : state.repeatMode,
           eq_enabled: state.eqEnabled,
           eq_limiter: state.eqLimiter,
           eq_preamp: state.eqPreamp,
@@ -1421,6 +1423,7 @@
           search_history: state.searchHistory,
           discover_strict: Boolean(state.discoverStrict),
           discover_tags: state.discoverTags.slice(0, 8),
+          discover_seed: state.discoverSeedTrack || null,
           tour_completed: Boolean(state.tourCompleted),
           playlists: state.playlists.map((p) => ({
             id: p.id,
@@ -3281,10 +3284,45 @@
     );
   }
 
-  function clearRepeatTrack() {
-    if (!state.repeatTrack) return false;
+  function getDefaultRepeatTarget() {
+    const playingPl = getPlayingPlaylist();
+    if (
+      playingPl &&
+      state.currentTrackIndex >= 0 &&
+      state.currentTrackIndex < playingPl.tracks.length
+    ) {
+      return { pl: playingPl, idx: state.currentTrackIndex, track: playingPl.tracks[state.currentTrackIndex] };
+    }
+    if (
+      state.loadingPlaylistId &&
+      state.loadingTrackIndex >= 0
+    ) {
+      const loadingPl = state.playlists.find((p) => p.id === state.loadingPlaylistId);
+      if (loadingPl && loadingPl.tracks[state.loadingTrackIndex]) {
+        return {
+          pl: loadingPl,
+          idx: state.loadingTrackIndex,
+          track: loadingPl.tracks[state.loadingTrackIndex],
+        };
+      }
+    }
+    const activePl = getActivePlaylist();
+    if (activePl && activePl.tracks.length > 0) {
+      return { pl: activePl, idx: 0, track: activePl.tracks[0] };
+    }
+    return null;
+  }
+
+  function clearRepeatTrack(restoreRepeatMode = true) {
+    const hadTrack = Boolean(state.repeatTrack);
+    const wasOne = state.repeatMode === "one";
     state.repeatTrack = null;
-    return true;
+    if (restoreRepeatMode && wasOne) {
+      state.repeatMode = state.repeatModeBeforeOne === "none" ? "none" : "all";
+      updateModeButtons();
+      scheduleSave();
+    }
+    return hadTrack || wasOne;
   }
 
   function toggleRepeatTrack(idx, playlistId = null) {
@@ -3295,7 +3333,7 @@
     if (!pl || !track) return;
 
     if (isTrackRepeating(pl.id, track)) {
-      state.repeatTrack = null;
+      clearRepeatTrack(true);
       renderTrackList();
       setStatus(t("status.repeat_track_off"), !el.audio.paused && el.audio.src ? "playing" : "");
       if (pl.id === state.playingPlaylistId && state.currentTrackIndex >= 0 && !el.audio.paused) {
@@ -3304,8 +3342,13 @@
       return;
     }
 
+    if (state.repeatMode !== "one") {
+      state.repeatModeBeforeOne = state.repeatMode === "none" ? "none" : "all";
+    }
+    state.repeatMode = "one";
     state.repeatTrack = { playlistId: pl.id, trackId: track.id };
     cancelPendingPrefetch();
+    updateModeButtons();
     const isAlreadyCurrent =
       (pl.id === state.playingPlaylistId && idx === state.currentTrackIndex && Boolean(el.audio.src)) ||
       (pl.id === state.loadingPlaylistId && idx === state.loadingTrackIndex);
@@ -3378,8 +3421,8 @@
       : getActivePlaylist();
     if (!pl || index < 0 || index >= pl.tracks.length) return;
 
-    if (!fromAutoAdvance && !keepRepeatTrack) {
-      clearRepeatTrack();
+    if (!fromAutoAdvance && !keepRepeatTrack && !isTrackRepeating(pl.id, pl.tracks[index])) {
+      clearRepeatTrack(true);
     }
 
     if (!fromAutoAdvance) {
@@ -3606,10 +3649,6 @@
     if (!pl || pl.tracks.length === 0) return null;
     const isPlayingThis = pl.id === state.playingPlaylistId;
     const curIdx = isPlayingThis ? state.currentTrackIndex : -1;
-
-    if (state.repeatMode === "one" && step === 1 && curIdx >= 0) {
-      return { index: curIdx, playlistId: pl.id, shufflePos: state.shuffle ? state.shufflePos : null };
-    }
 
     if (state.shuffle && ensureShuffleQueue(pl)) {
       if (step >= 0) {
@@ -4161,10 +4200,39 @@
   });
 
   el.btnRepeat.addEventListener("click", () => {
-    const order = ["none", "all", "one"];
-    const next = (order.indexOf(state.repeatMode) + 1) % order.length;
-    state.repeatMode = order[next];
+    const target = getDefaultRepeatTarget();
+    const order = target ? ["none", "all", "one"] : ["none", "all"];
+    const curIdx = order.indexOf(state.repeatMode);
+    const nextMode = order[(curIdx + 1) % order.length];
+
+    if (nextMode === "one" && target) {
+      if (state.repeatMode !== "one") {
+        state.repeatModeBeforeOne = state.repeatMode === "none" ? "none" : "all";
+      }
+      state.repeatMode = "one";
+      state.repeatTrack = { playlistId: target.pl.id, trackId: target.track.id };
+      cancelPendingPrefetch();
+      updateModeButtons();
+      renderTrackList();
+      setStatus(
+        t("status.repeat_track_on", { title: target.track.title }),
+        !el.audio.paused && el.audio.src ? "playing" : ""
+      );
+      return;
+    }
+
+    const wasOne = state.repeatMode === "one" || Boolean(state.repeatTrack);
+    state.repeatTrack = null;
+    state.repeatMode = nextMode;
+    state.repeatModeBeforeOne = nextMode;
     updateModeButtons();
+    if (wasOne) {
+      renderTrackList();
+      setStatus(t("status.repeat_track_off"), !el.audio.paused && el.audio.src ? "playing" : "");
+      if (state.playingPlaylistId && state.currentTrackIndex >= 0 && !el.audio.paused) {
+        schedulePrefetchNext(state.currentTrackIndex, state.playSeq, state.playingPlaylistId, 600);
+      }
+    }
     scheduleSave();
   });
 
@@ -4461,7 +4529,11 @@
     const playingPl = getPlayingPlaylist();
     const endedTrack =
       playingPl && state.currentTrackIndex >= 0 ? playingPl.tracks[state.currentTrackIndex] : null;
-    if (playingPl && endedTrack && isTrackRepeating(playingPl.id, endedTrack)) {
+    if (
+      playingPl &&
+      endedTrack &&
+      (isTrackRepeating(playingPl.id, endedTrack) || state.repeatMode === "one")
+    ) {
       if (el.audio.src && el.audio.readyState >= 2) {
         try {
           el.audio.currentTime = 0;
@@ -5272,6 +5344,9 @@
     if (state.renamingPlaylistId === targetId) {
       state.renamingPlaylistId = null;
     }
+    if (state.repeatTrack && state.repeatTrack.playlistId === targetId) {
+      clearRepeatTrack(true);
+    }
     if (isTargetDiscover) {
       state.discoverPool = [];
       state.discoverPoolStale = false;
@@ -5280,6 +5355,7 @@
       state.discoverLoadingSlots = 0;
       state.discoverPendingTopUp = false;
       state.discoverTags = [];
+      state.discoverSeedTrack = null;
       state.discoverManualTags = new Set();
       state.discoverDismissedTags = new Set();
       state.discoverTagsLoading = false;
@@ -5292,6 +5368,7 @@
       state.discoverAnchorIds = new Set();
       state.discoverPrimaryPeerIds = new Set();
       state.discoverMixSeeds = new Map();
+      if (invoke) invoke("clear_discover_pool_cache").catch(() => {});
     }
     state.playlists = state.playlists.filter((p) => p.id !== targetId);
 
@@ -5887,8 +5964,8 @@
 
     if (next && state.discoverTags.length === 0 && !state.discoverTagsLoading) {
       const discPl = state.playlists.find((p) => p.isDiscover || p.id === DISCOVER_PLAYLIST_ID);
-      if (discPl && discPl.tracks[0]) {
-        loadDiscoverTagsForSeed(discPl.tracks[0]);
+      if (discPl && (state.discoverSeedTrack || discPl.tracks[0])) {
+        loadDiscoverTagsForSeed(state.discoverSeedTrack || discPl.tracks[0]);
       }
     }
   }
@@ -6448,7 +6525,7 @@
         .map((tr) => `${tr.artist || ""}||${tr.title || ""}`)
         .filter((s) => s !== "||");
 
-      const originalSeed = pl.tracks[0] || seedTrack;
+      const originalSeed = state.discoverSeedTrack || pl.tracks[0] || seedTrack;
       const anchorId = getDiscoverMixSeedId(originalSeed);
       const strict = Boolean(state.discoverStrict);
       const activeTags = strict ? state.discoverTags.slice(0, 8) : [];
@@ -6667,8 +6744,10 @@
     state.discoverLoadingSlots = DISCOVER_LOOKAHEAD;
     state.discoverPendingTopUp = false;
     state.discoverTags = [];
+    state.discoverSeedTrack = { ...seedTrack };
     state.discoverManualTags = new Set();
     state.discoverDismissedTags = new Set();
+    if (invoke) invoke("clear_discover_pool_cache").catch(() => {});
     state.discoverTagsLoading = false;
     state.discoverTagHintShown = false;
     cancelDiscoverPoolReadyPoll();
@@ -10231,7 +10310,8 @@
         state.volume = typeof saved.volume === "number" ? saved.volume : 0.85;
         state.balance = typeof saved.balance === "number" ? saved.balance : 0.0;
         state.shuffle = Boolean(saved.shuffle);
-        state.repeatMode = saved.repeat_mode || "all";
+        state.repeatMode = saved.repeat_mode === "none" ? "none" : "all";
+        state.repeatModeBeforeOne = state.repeatMode;
         if (typeof saved.eq_enabled === "boolean") state.eqEnabled = saved.eq_enabled;
         if (typeof saved.eq_limiter === "boolean") state.eqLimiter = saved.eq_limiter;
         if (typeof saved.eq_preamp === "number") state.eqPreamp = saved.eq_preamp;
@@ -10270,6 +10350,9 @@
             .filter((tg) => typeof tg === "string" && tg.trim().length >= 2)
             .map((tg) => tg.trim().toLowerCase())
             .slice(0, 8);
+        }
+        if (saved.discover_seed && typeof saved.discover_seed === "object" && saved.discover_seed.target) {
+          state.discoverSeedTrack = saved.discover_seed;
         }
         state.tourCompleted = Boolean(saved.tour_completed);
         if (Array.isArray(saved.playlists) && saved.playlists.length > 0) {
@@ -10312,8 +10395,11 @@
     const restoredDiscover = state.playlists.find(
       (p) => (p.isDiscover || p.id === DISCOVER_PLAYLIST_ID) && p.tracks.length > 0
     );
+    if (restoredDiscover && !state.discoverSeedTrack) {
+      state.discoverSeedTrack = restoredDiscover.tracks[0];
+    }
     if (restoredDiscover && state.discoverStrict && state.discoverTags.length === 0) {
-      loadDiscoverTagsForSeed(restoredDiscover.tracks[0]);
+      loadDiscoverTagsForSeed(state.discoverSeedTrack || restoredDiscover.tracks[0]);
     }
     const rememberedRow = el.trackList?.querySelector(".track-item.active");
     if (rememberedRow) {

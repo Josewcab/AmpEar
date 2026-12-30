@@ -107,6 +107,8 @@ pub struct SavedState {
     #[serde(default)]
     pub discover_tags: Vec<String>,
     #[serde(default)]
+    pub discover_seed: Option<TrackItem>,
+    #[serde(default)]
     pub tour_completed: bool,
     pub playlists: Vec<SavedPlaylist>,
     pub active_playlist_id: Option<String>,
@@ -133,6 +135,7 @@ impl Default for SavedState {
             search_history: vec![],
             discover_strict: true,
             discover_tags: vec![],
+            discover_seed: None,
             tour_completed: false,
             playlists: vec![SavedPlaylist {
                 id: "default".to_string(),
@@ -438,6 +441,8 @@ struct SettingsFile {
     #[serde(default)]
     discover_tags: Vec<String>,
     #[serde(default)]
+    discover_seed: Option<TrackItem>,
+    #[serde(default)]
     tour_completed: bool,
     #[serde(default)]
     playlist_order: Vec<String>,
@@ -695,6 +700,7 @@ pub fn load_saved_state(dirs: &ProjectDirs) -> Result<SavedState, String> {
             search_history: settings.search_history,
             discover_strict: settings.discover_strict,
             discover_tags: settings.discover_tags,
+            discover_seed: settings.discover_seed,
             tour_completed: settings.tour_completed,
             playlists,
             active_playlist_id,
@@ -814,6 +820,7 @@ pub fn save_saved_state(dirs: &ProjectDirs, state: &SavedState) -> Result<(), St
         search_history: state.search_history.clone(),
         discover_strict: state.discover_strict,
         discover_tags: state.discover_tags.clone(),
+        discover_seed: state.discover_seed.clone(),
         tour_completed: state.tour_completed,
         playlist_order,
         active_playlist_id: state.active_playlist_id.clone(),

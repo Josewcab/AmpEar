@@ -17,9 +17,10 @@
 //! This module is intentionally decoupled from Wikidata, song selection, and playlist ranking:
 //! consumers simply read `SeedGraphNodeMeta` as enrichment metadata.
 
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum NodeStatus {
     Seed,
     #[default]
@@ -38,7 +39,7 @@ pub struct GraphNeighbor {
 }
 
 /// Pure metadata exposed by `SeedAnchoredGraph` for any artist node.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SeedGraphNodeMeta {
     pub status: NodeStatus,
     /// `A -> X`: artist appeared directly in the seed's related artists.

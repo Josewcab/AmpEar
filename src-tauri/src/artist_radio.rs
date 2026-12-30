@@ -9,8 +9,11 @@ use crate::youtube::{
     read_bounded_json_response, strip_topic_suffix, ytm_remix_context, INNERTUBE_UA,
     MAX_INNERTUBE_JSON_BYTES,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -1899,7 +1902,7 @@ pub async fn fetch_seed_peer_genre_consensus(
 // Module C: On-Demand Song Selector (short batches + soft decay + lazy 45-hit catalog)
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PoolArtist {
     pub norm: String,
     pub name: String,
@@ -2206,6 +2209,7 @@ impl PendingCandidate {
 
 #[derive(Debug, Clone)]
 struct ArtistPoolState {
+    seed_browse_id: String,
     seed_name: String,
     seed_norm: String,
     seed_audience: Option<u64>,
@@ -2224,6 +2228,165 @@ struct ArtistPoolState {
     empty_waves: usize,
     worker_running: bool,
     done: bool,
+}
+
+const PERSISTED_POOL_FILENAME: &str = "discover_pool.json";
+const PERSISTED_POOL_MAX_BYTES: u64 = 2 * 1024 * 1024;
+const PERSISTED_POOL_TTL_SECS: u64 = 7 * 24 * 3600;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct PersistedDiscoverPool {
+    algo_version: String,
+    pool_key: String,
+    seed_browse_id: String,
+    seed_name: String,
+    seed_norm: String,
+    seed_audience: Option<u64>,
+    tag_profile: StationTagProfile,
+    artists: Vec<PoolArtist>,
+    rejected_count: usize,
+    saved_at_unix: u64,
+}
+
+fn persistent_pool_path_slot() -> &'static OnceLock<PathBuf> {
+    static SLOT: OnceLock<PathBuf> = OnceLock::new();
+    &SLOT
+}
+
+fn now_unix_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Registers the local `data/` directory for Discover pool persistence and hydrates any valid
+/// saved 50-artist pool into RAM so reopening AmpEar resumes the same radio in 0ms without
+/// recalculating `SeedAnchoredGraph`.
+pub fn init_persistent_pool_dir(data_dir: &Path, perf: &PerfLogger) {
+    let pool_path = data_dir.join(PERSISTED_POOL_FILENAME);
+    let _ = persistent_pool_path_slot().set(pool_path.clone());
+    let Ok(meta) = fs::metadata(&pool_path) else {
+        return;
+    };
+    if !meta.is_file() || meta.len() > PERSISTED_POOL_MAX_BYTES {
+        return;
+    }
+    let Ok(raw) = fs::read_to_string(&pool_path) else {
+        return;
+    };
+    let Ok(saved) = serde_json::from_str::<PersistedDiscoverPool>(&raw) else {
+        return;
+    };
+    if saved.algo_version != ALGO_VERSION
+        || saved.pool_key.is_empty()
+        || saved.seed_browse_id.is_empty()
+        || saved.artists.is_empty()
+    {
+        return;
+    }
+    let age_secs = now_unix_secs().saturating_sub(saved.saved_at_unix);
+    if age_secs > PERSISTED_POOL_TTL_SECS {
+        let _ = fs::remove_file(&pool_path);
+        return;
+    }
+
+    let artist_count = saved.artists.len();
+    let mut artist_map = HashMap::with_capacity(artist_count);
+    for art in saved.artists {
+        artist_map.insert(art.norm.clone(), art);
+    }
+    let mut rejected_norms = HashSet::new();
+    for i in 0..saved.rejected_count.min(200) {
+        rejected_norms.insert(format!("__persisted_rej_{}", i));
+    }
+    let state = ArtistPoolState {
+        seed_browse_id: saved.seed_browse_id.clone(),
+        seed_name: saved.seed_name.clone(),
+        seed_norm: saved.seed_norm.clone(),
+        seed_audience: saved.seed_audience,
+        tag_profile: saved.tag_profile,
+        created_at: Instant::now(),
+        artists: artist_map,
+        seed_graph: SeedAnchoredGraph::new(
+            saved.seed_norm.clone(),
+            saved.seed_browse_id.clone(),
+            saved.seed_name.clone(),
+        ),
+        pending_candidates: HashMap::new(),
+        rejected_norms,
+        rejected_log: Vec::new(),
+        probed_count: 0,
+        empty_waves: 0,
+        worker_running: false,
+        done: true,
+    };
+
+    if let Ok(mut cache) = artist_pool_cache().lock() {
+        cache.insert(saved.pool_key.clone(), state);
+    }
+    perf.log(
+        "ytm.pool_restore",
+        &format!(
+            "seed={} artists={} age_s={}",
+            saved.seed_name, artist_count, age_secs
+        ),
+    );
+}
+
+fn persist_discover_pool_to_disk(pool_key: &str, pool: &ArtistPoolState) {
+    let Some(pool_path) = persistent_pool_path_slot().get() else {
+        return;
+    };
+    if pool.artists.is_empty() || pool.seed_browse_id.is_empty() {
+        return;
+    }
+    let payload = PersistedDiscoverPool {
+        algo_version: ALGO_VERSION.to_string(),
+        pool_key: pool_key.to_string(),
+        seed_browse_id: pool.seed_browse_id.clone(),
+        seed_name: pool.seed_name.clone(),
+        seed_norm: pool.seed_norm.clone(),
+        seed_audience: pool.seed_audience,
+        tag_profile: pool.tag_profile.clone(),
+        artists: pool.artists.values().cloned().collect(),
+        rejected_count: pool.rejected_norms.len(),
+        saved_at_unix: now_unix_secs(),
+    };
+    let Ok(bytes) = serde_json::to_vec(&payload) else {
+        return;
+    };
+    let tmp_path = pool_path.with_extension("json.tmp");
+    if fs::write(&tmp_path, &bytes).is_ok() {
+        if fs::rename(&tmp_path, pool_path).is_err() {
+            let _ = fs::remove_file(pool_path);
+            let _ = fs::rename(&tmp_path, pool_path);
+        }
+    }
+}
+
+/// Clears the persisted `data/discover_pool.json` snapshot (e.g. when the user deletes the
+/// Discover playlist or starts a completely new Discover station).
+pub fn clear_persistent_discover_pool() {
+    if let Some(pool_path) = persistent_pool_path_slot().get() {
+        let _ = fs::remove_file(pool_path);
+    }
+}
+
+fn find_hydrated_pool_seed_identity(seed_title: &str, seed_artist: &str) -> Option<(String, String)> {
+    let cand = crate::musicbrainz::extract_quick_artist_candidate(seed_title, seed_artist)
+        .or_else(|| crate::musicbrainz::clean_channel_artist(seed_artist))?;
+    let cand_norm = normalize_artist_cmp(&cand);
+    if cand_norm.is_empty() {
+        return None;
+    }
+    let cache = artist_pool_cache().lock().ok()?;
+    for pool in cache.values() {
+        if pool.done && !pool.seed_browse_id.is_empty() && pool.seed_norm == cand_norm {
+            return Some((pool.seed_name.clone(), pool.seed_browse_id.clone()));
+        }
+    }
+    None
 }
 
 impl ArtistPoolState {
@@ -4060,6 +4223,7 @@ fn spawn_artist_pool_collector(
                     pool.artists = next_map;
                     pool.done = true;
                     pool.worker_running = false;
+                    persist_discover_pool_to_disk(&pool_key, pool);
                     let pending_left = kept
                         .iter()
                         .filter(|a| a.graph_meta.status == NodeStatus::Pending)
@@ -4459,25 +4623,27 @@ async fn get_or_init_artist_pool(
                     cache.remove(&oldest);
                 }
             }
-            cache.insert(
-                pool_key.clone(),
-                ArtistPoolState {
-                    seed_name: seed_page.name.clone(),
-                    seed_norm,
-                    seed_audience,
-                    tag_profile,
-                    created_at: Instant::now(),
-                    artists,
-                    seed_graph,
-                    pending_candidates: initial_pending,
-                    rejected_norms,
-                    rejected_log,
-                    probed_count: 0,
-                    empty_waves: 0,
-                    worker_running: should_spawn,
-                    done: !should_spawn,
-                },
-            );
+            let new_pool = ArtistPoolState {
+                seed_browse_id: seed_browse_id.to_string(),
+                seed_name: seed_page.name.clone(),
+                seed_norm,
+                seed_audience,
+                tag_profile,
+                created_at: Instant::now(),
+                artists,
+                seed_graph,
+                pending_candidates: initial_pending,
+                rejected_norms,
+                rejected_log,
+                probed_count: 0,
+                empty_waves: 0,
+                worker_running: should_spawn,
+                done: !should_spawn,
+            };
+            if !should_spawn {
+                persist_discover_pool_to_disk(&pool_key, &new_pool);
+            }
+            cache.insert(pool_key.clone(), new_pool);
         }
     }
 
@@ -4515,10 +4681,15 @@ pub async fn fetch_artist_radio_hits(
     let s_title = seed_title.unwrap_or("");
     let s_artist = seed_artist.unwrap_or("");
 
-    // 1. Resolve deterministic seed artist name & browse_id (prefer 0ms cached YTM identity!)
+    // 1. Resolve deterministic seed artist name & browse_id (prefer 0ms cached YTM identity or
+    // hydrated disk pool identity!)
     let (seed_artist_name, seed_browse_id) =
         if let Some(ytm_id) = get_cached_ytm_seed_identity(s_title, s_artist) {
             (ytm_id.artist_name, ytm_id.browse_id)
+        } else if let Some((hydrated_name, hydrated_bid)) =
+            find_hydrated_pool_seed_identity(s_title, s_artist)
+        {
+            (hydrated_name, hydrated_bid)
         } else {
             let name = crate::tag_providers::get_cached_itunes_artist(s_title, s_artist)
                 .and_then(|a| crate::musicbrainz::primary_artist_from_structured(&a))
@@ -6721,5 +6892,66 @@ mod tests {
         assert_eq!(quick.len(), 1);
         assert_eq!(quick[0].0.name, "Reik");
         assert_eq!(quick[0].1, RadioTier::A);
+    }
+
+    #[test]
+    fn persisted_discover_pool_round_trip_preserves_artist_metadata() {
+        let art = PoolArtist {
+            norm: "the offspring".into(),
+            name: "The Offspring".into(),
+            browse_id: "UCoffspring".into(),
+            mbid: None,
+            audience: Some(20_000_000),
+            discovery_count: 2,
+            consensus_weight: 5.5,
+            in_global_intersection: true,
+            in_ytm_seed: true,
+            lb_only: false,
+            lb_rank: Some(1),
+            lb_total: 15,
+            wd_genres: vec!["pop punk".into(), "punk rock".into()],
+            style_fit: ArtistStyleFit::Primary,
+            specific_tag_count: 2,
+            is_tail_match: false,
+            foreign_specific_ratio: 0.0,
+            via_bridge_only: false,
+            base_genre_pts: 100,
+            viral_corrected: true,
+            graph_meta: SeedGraphNodeMeta {
+                status: NodeStatus::Accepted,
+                direct_from_seed: true,
+                back_links_to_seed: true,
+                mutual_with_seed: true,
+                discovery_depth: 1,
+            },
+            expanded: true,
+        };
+        let payload = PersistedDiscoverPool {
+            algo_version: ALGO_VERSION.to_string(),
+            pool_key: make_pool_key("UCgreenday", &[], &[]),
+            seed_browse_id: "UCgreenday".into(),
+            seed_name: "Green Day".into(),
+            seed_norm: "green day".into(),
+            seed_audience: Some(32_000_000),
+            tag_profile: StationTagProfile {
+                own_tags: vec!["pop punk".into(), "punk".into()],
+                manual_tags: vec![],
+                neighborhood_tags: vec![("alternative rock".into(), 0.72)],
+                promoted_tag: None,
+                implicit_umbrella: Some("rock".into()),
+            },
+            artists: vec![art],
+            rejected_count: 7,
+            saved_at_unix: now_unix_secs(),
+        };
+        let raw = serde_json::to_string(&payload).expect("serialize PersistedDiscoverPool");
+        let back: PersistedDiscoverPool =
+            serde_json::from_str(&raw).expect("deserialize PersistedDiscoverPool");
+        assert_eq!(back.algo_version, ALGO_VERSION);
+        assert_eq!(back.seed_browse_id, "UCgreenday");
+        assert_eq!(back.artists.len(), 1);
+        assert!(back.artists[0].graph_meta.mutual_with_seed);
+        assert_eq!(back.artists[0].style_fit, ArtistStyleFit::Primary);
+        assert_eq!(back.tag_profile.own_tags, vec!["pop punk", "punk"]);
     }
 }
