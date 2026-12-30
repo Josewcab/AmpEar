@@ -2,7 +2,7 @@
 
 # AmpEar
 
-A lightweight, minimalist desktop audio player inspired by classic 2000s players with a **NewPipe** philosophy: play YouTube, SoundCloud, Bandcamp playlists and local audio files **without interruptions, accounts, or telemetry**.
+A lightweight, minimalist desktop audio player inspired by classic 2000s players with a local-first privacy architecture: play local audio files (`MP3, FLAC, WAV, OGG, M4A, OPUS`) and public web audio links supported by `yt-dlp` **without distractions, accounts, or telemetry**.
 
 Built with **Tauri v2 (Rust)** on the backend and **pure HTML / CSS / JavaScript** (zero frontend frameworks, zero CDNs) on the frontend.
 

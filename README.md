@@ -2,7 +2,7 @@
 
 # AmpEar
 
-Reproductor de escritorio ligero y minimalista inspirado en los reproductores clásicos de los 2000, con filosofía **NewPipe**: reproduce playlists de YouTube, SoundCloud, Bandcamp y archivos locales **sin cortes, sin cuentas y sin telemetría**.
+Reproductor de escritorio ligero y minimalista inspirado en los reproductores clásicos de los 2000, con enfoque de privacidad local: reproduce archivos de audio locales (`MP3, FLAC, WAV, OGG, M4A, OPUS`) y enlaces de audio web públicos compatibles con `yt-dlp`, **sin distracciones, sin cuentas y sin telemetría**.
 
 Construido con **Tauri v2 (Rust)** en el backend y **HTML / CSS / JavaScript puro** (sin frameworks ni CDNs) en el frontend.
 

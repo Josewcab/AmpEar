@@ -6,7 +6,7 @@
     <title>AmpEar — Vuelve a escuchar música como antes</title>
     <meta
       name="description"
-      content="Reproductor de escritorio ligero (~5 MB) inspirado en los clásicos de los 2000. Escucha YouTube, SoundCloud, Bandcamp y audio local sin cortes, sin cuentas y sin telemetría para Windows, macOS y Linux."
+      content="Reproductor de escritorio ligero (~5 MB) inspirado en los clásicos de los 2000. Reproduce archivos locales (MP3, FLAC, WAV, OGG, M4A, OPUS) y enlaces de audio web públicos mediante yt-dlp sin distracciones, sin cuentas y sin telemetría para Windows, macOS y Linux."
     />
     <link rel="icon" type="image/png" href="./ampear-logo.png" />
     <link rel="stylesheet" href="./style.css" />
@@ -73,14 +73,14 @@
             </h1>
 
             <p class="hero-subtitle" data-i18n="hero.subtitle">
-              El reproductor de escritorio de los 2000, traído al presente: abre tus listas, ajusta el ecualizador y escucha tu música sin cortes, sin cuentas y sin depender del navegador.
+              El reproductor de escritorio de los 2000, traído al presente: abre tus listas, ajusta el ecualizador y disfruta tu música local o enlaces web sin distracciones, sin cuentas y sin depender del navegador.
             </p>
 
-            <div class="hero-sources" aria-label="Fuentes compatibles">
-              <span class="src-pill is-yt"><span class="src-glyph" aria-hidden="true">▶</span><span>YouTube</span></span>
-              <span class="src-pill is-sc"><span class="src-glyph" aria-hidden="true">≋</span><span>SoundCloud</span></span>
-              <span class="src-pill is-bc"><span class="src-glyph" aria-hidden="true">◉</span><span>Bandcamp</span></span>
-              <span class="src-pill is-local"><span class="src-glyph" aria-hidden="true">♪</span><span data-i18n="hero.src_local">MP3 · FLAC · Local</span></span>
+            <div class="hero-sources" aria-label="Capacidades principales">
+              <span class="src-pill is-local"><span class="src-glyph" aria-hidden="true">♪</span><span data-i18n="hero.src_local">MP3 · FLAC · WAV</span></span>
+              <span class="src-pill is-web"><span class="src-glyph" aria-hidden="true">▶</span><span data-i18n="hero.src_web">Enlaces web (yt-dlp)</span></span>
+              <span class="src-pill is-pl"><span class="src-glyph" aria-hidden="true">≡</span><span data-i18n="hero.src_pl">Playlists .ampear.json</span></span>
+              <span class="src-pill is-disc"><span class="src-glyph" aria-hidden="true">🔥</span><span data-i18n="hero.src_disc">Radio Descubrir</span></span>
             </div>
 
             <div class="hero-actions">
@@ -103,7 +103,7 @@
               </div>
               <div class="stat-pill">
                 <span class="stat-val">0</span>
-                <span class="stat-lbl" data-i18n="stat.ads">Cortes ni registros</span>
+                <span class="stat-lbl" data-i18n="stat.ads">Cuentas ni rastreo</span>
               </div>
               <div class="stat-pill">
                 <span class="stat-val">10</span>
@@ -520,10 +520,10 @@
               <div class="feat-stage" id="anim-privacy" aria-hidden="true">
                 <div class="fpr-flow">
                   <div class="fpr-sources">
-                    <span>YouTube</span>
-                    <span>SoundCloud</span>
-                    <span>Bandcamp</span>
                     <span>FLAC · MP3</span>
+                    <span>WAV · OPUS</span>
+                    <span data-i18n="anim.src_https">Enlaces HTTPS</span>
+                    <span data-i18n="anim.src_json">Playlists JSON</span>
                   </div>
                   <svg class="fpr-wires" viewBox="0 0 64 96" preserveAspectRatio="none">
                     <path class="fpr-wire" d="M0 12 C28 12, 34 48, 64 48" />
@@ -543,7 +543,7 @@
                 </div>
               </div>
               <h3 data-i18n="f6.title">Privacidad real y multi-fuente</h3>
-              <p data-i18n="f6.body">Reproduce YouTube, SoundCloud, Bandcamp y archivos locales (MP3, FLAC, WAV, OGG, M4A, OPUS). Cero cuentas, cero cookies, proxy exclusivo en 127.0.0.1.</p>
+              <p data-i18n="f6.body">Reproduce archivos locales (MP3, FLAC, WAV, OGG, M4A, OPUS) y cualquier enlace público compatible con yt-dlp. Cero cuentas, cero cookies, proxy exclusivo en 127.0.0.1.</p>
             </div>
           </div>
         </div>
@@ -670,7 +670,7 @@
           <a href="https://github.com/Josewcab/AmpEar/issues" target="_blank" rel="noopener noreferrer" data-i18n="footer.issues">Reportar fallo</a>
         </div>
         <p class="footer-disclaimer" data-i18n="footer.disclaimer">
-          Proyecto independiente de código abierto inspirado en los reproductores clásicos de los 2000. No afiliado con YouTube, Google ni ninguna otra marca externa.
+          Proyecto independiente de código abierto (GNU GPLv3) inspirado en los reproductores clásicos de los 2000. No afiliado ni asociado con ninguna plataforma o marca externa.
         </p>
       </div>
     </footer>
