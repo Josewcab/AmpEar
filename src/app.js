@@ -8376,8 +8376,138 @@
       discoverLoadingSlots: state.discoverLoadingSlots,
       miniTitleText: el.miniTrackTitle ? el.miniTrackTitle.textContent : "AmpEar",
       miniTimeText: el.miniTime ? el.miniTime.textContent : "00:00 / 00:00",
+      skinId: state.activeSkin,
+      skinCss: el.skinStyle ? el.skinStyle.textContent : "",
+      appUpdateInfo: state.appUpdateInfo ? { ...state.appUpdateInfo } : null,
+      ytdlpUpdateAvailable: state.ytdlpUpdateAvailable,
+      ytdlpLatestVersion: state.ytdlpLatestVersion,
+      ytdlpAlertFlag: state.ytdlpAlertFlag,
+      jsRuntimeInfo: state.jsRuntimeInfo ? { ...state.jsRuntimeInfo } : null,
+      jsRuntimeRequiredFlag: state.jsRuntimeRequiredFlag,
     };
     state.tourDemoActive = true;
+  }
+
+  function closeTourSkinMenu() {
+    document.getElementById("tour-skin-menu")?.remove();
+  }
+
+  function openTourSkinMenu(activeSkinId) {
+    closeTourSkinMenu();
+    if (!el.skinSelect) return null;
+    const rect = el.skinSelect.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const menu = document.createElement("div");
+    menu.id = "tour-skin-menu";
+    menu.className = "tour-skin-menu";
+    menu.setAttribute("aria-hidden", "true");
+
+    const options = Array.from(el.skinSelect.options);
+    for (const opt of options) {
+      const item = document.createElement("div");
+      item.className = "tour-skin-item" + (opt.value === activeSkinId ? " is-active" : "");
+      item.dataset.skinId = opt.value;
+      const lbl = document.createElement("span");
+      lbl.textContent = opt.textContent || opt.value;
+      item.appendChild(lbl);
+      if (opt.value === activeSkinId) {
+        const chk = document.createElement("span");
+        chk.className = "tour-skin-check";
+        chk.textContent = "✓";
+        item.appendChild(chk);
+      }
+      menu.appendChild(item);
+    }
+
+    const left = Math.max(8, Math.min(window.innerWidth - 160, Math.round(rect.left)));
+    menu.style.left = `${left}px`;
+    menu.style.top = `${Math.round(rect.bottom + 4)}px`;
+    menu.style.minWidth = `${Math.max(138, Math.round(rect.width + 22))}px`;
+    document.body.appendChild(menu);
+    const activeEl = menu.querySelector(".tour-skin-item.is-active");
+    activeEl?.scrollIntoView({ block: "nearest" });
+    return menu;
+  }
+
+  async function previewTourSkin(skinId, expectedGen) {
+    if (!invoke || !skinId) return;
+    try {
+      const css = await invoke("load_skin", { skinId });
+      if (expectedGen !== tourAnimGen || !state.tourActive) return;
+      if (el.skinStyle) el.skinStyle.textContent = css;
+      state.activeSkin = skinId;
+      if (el.skinSelect) el.skinSelect.value = skinId;
+      requestAnimationFrame(() => {
+        refreshVisPalette();
+        drawEqCurve();
+      });
+    } catch {
+      // Ignore transient preview errors during tour
+    }
+  }
+
+  function restoreTourSkinSnapshot() {
+    const snap = state.tourSnapshot;
+    if (!snap) return;
+    const needsRestore =
+      state.activeSkin !== snap.skinId ||
+      (el.skinStyle && el.skinStyle.textContent !== snap.skinCss);
+    if (!needsRestore) return;
+    if (el.skinStyle) el.skinStyle.textContent = snap.skinCss;
+    state.activeSkin = snap.skinId;
+    if (el.skinSelect) el.skinSelect.value = snap.skinId;
+    requestAnimationFrame(() => {
+      refreshVisPalette();
+      drawEqCurve();
+    });
+  }
+
+  function restoreTourSystemStatusSnapshot() {
+    if (el.systemStatusModal) {
+      el.systemStatusModal.classList.remove("tour-modal-top");
+    }
+    closeSystemStatusModal();
+    const snap = state.tourSnapshot;
+    if (!snap) return;
+    state.appUpdateInfo = snap.appUpdateInfo ? { ...snap.appUpdateInfo } : null;
+    state.ytdlpUpdateAvailable = snap.ytdlpUpdateAvailable;
+    state.ytdlpLatestVersion = snap.ytdlpLatestVersion;
+    state.ytdlpAlertFlag = snap.ytdlpAlertFlag;
+    state.jsRuntimeInfo = snap.jsRuntimeInfo ? { ...snap.jsRuntimeInfo } : null;
+    state.jsRuntimeRequiredFlag = snap.jsRuntimeRequiredFlag;
+    renderSystemStatusButton();
+  }
+
+  function getTourSystemPlatformMode() {
+    const realInfo = state.tourSnapshot?.appUpdateInfo || state.appUpdateInfo;
+    const ua = navigator.userAgent || "";
+    const platform =
+      realInfo?.platform ||
+      (/Mac/i.test(ua) ? "macos" : /Linux/i.test(ua) ? "linux" : "windows");
+    const isPortable = Boolean(realInfo?.is_portable);
+    if (platform === "macos") {
+      return { mode: "macos", platform, isPortable: false, canAutoInstall: false };
+    }
+    if (platform === "windows" && isPortable) {
+      return { mode: "portable", platform, isPortable: true, canAutoInstall: false };
+    }
+    if (platform === "windows") {
+      return { mode: "auto", platform, isPortable: false, canAutoInstall: true };
+    }
+    if (platform === "linux" && realInfo?.can_auto_install) {
+      return { mode: "auto", platform, isPortable: false, canAutoInstall: true };
+    }
+    return { mode: "manual", platform, isPortable, canAutoInstall: false };
+  }
+
+  function bumpTourPatchVersion(ver) {
+    const clean = String(ver || "1.0.0").replace(/^v/i, "").trim();
+    const parts = clean.split(".").map((n) => Number.parseInt(n, 10));
+    if (parts.length >= 3 && parts.every((n) => Number.isFinite(n))) {
+      parts[2] += 1;
+      return parts.slice(0, 3).join(".");
+    }
+    return "1.0.1";
   }
 
   function resetTourDemoOverlays() {
@@ -8385,12 +8515,18 @@
     closePlaylistPicker();
     closeTrackPlPopover();
     hideContextMenu();
+    closeTourSkinMenu();
+    restoreTourSkinSnapshot();
+    restoreTourSystemStatusSnapshot();
     if (el.discoverModal) {
       el.discoverModal.classList.remove("tour-modal-top");
     }
     closeDiscoverModal();
     stopDiscoverPixelLoader();
     fxSteelSweeps.length = 0;
+    el.tourSpotlight?.classList.remove("is-soft-scrim", "is-alert");
+    el.tourCard?.classList.remove("is-alert");
+    if (el.tourNext) el.tourNext.disabled = false;
     if (el.app) {
       el.app.classList.remove("tour-app-hidden");
     }
@@ -8484,12 +8620,12 @@
     clearTourDemoTimers();
     if (!state.tourDemoActive) return;
     const snap = state.tourSnapshot;
+    resetTourDemoOverlays();
     state.tourDemoActive = false;
     state.tourSnapshot = null;
     if (el.urlGhostTyped) el.urlGhostTyped.textContent = "";
     if (el.urlGhostSuffix) el.urlGhostSuffix.textContent = "";
     if (el.urlInput) el.urlInput.value = snap ? snap.urlValue : "";
-    resetTourDemoOverlays();
     if (snap) {
       state.playlists = snap.playlists;
       state.activePlaylistId = snap.activePlaylistId;
@@ -8529,6 +8665,65 @@
       return false;
     }
     enterTourDemoSandbox();
+
+    if (demoMode === "skin-demo") {
+      resetTourDemoOverlays();
+      const myGen = tourAnimGen;
+      if (el.tourNext) el.tourNext.disabled = true;
+      const skinIds = el.skinSelect ? Array.from(el.skinSelect.options).map((o) => o.value) : [];
+      const curSkin = state.activeSkin || "official";
+      const previewSkinId =
+        curSkin !== "classic" && skinIds.includes("classic")
+          ? "classic"
+          : skinIds.find((id) => id !== curSkin) || curSkin;
+      const shouldReturnToOfficial = !state.tourCompleted || curSkin === "official";
+      const returnSkinId =
+        shouldReturnToOfficial && skinIds.includes("official") ? "official" : curSkin;
+
+      scheduleTourDemoTimer(() => {
+        openTourSkinMenu(state.activeSkin);
+        repositionTourFocus(["#skin-select", "#tour-skin-menu"], 4);
+      }, 600);
+
+      scheduleTourDemoTimer(() => {
+        const opt = document.querySelector(`#tour-skin-menu .tour-skin-item[data-skin-id="${previewSkinId}"]`);
+        if (opt) {
+          opt.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          opt.classList.add("is-tour-hover");
+        }
+      }, 1500);
+
+      scheduleTourDemoTimer(async () => {
+        closeTourSkinMenu();
+        await previewTourSkin(previewSkinId, myGen);
+        if (myGen !== tourAnimGen || !state.tourActive) return;
+        el.tourSpotlight?.classList.add("is-soft-scrim");
+        repositionTourFocus(["#skin-select"], 5);
+      }, 2150);
+
+      scheduleTourDemoTimer(() => {
+        el.tourSpotlight?.classList.remove("is-soft-scrim");
+        openTourSkinMenu(state.activeSkin);
+        repositionTourFocus(["#skin-select", "#tour-skin-menu"], 4);
+      }, 4750);
+
+      scheduleTourDemoTimer(() => {
+        const opt = document.querySelector(`#tour-skin-menu .tour-skin-item[data-skin-id="${returnSkinId}"]`);
+        if (opt) {
+          opt.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          opt.classList.add("is-tour-hover");
+        }
+      }, 5550);
+
+      scheduleTourDemoTimer(async () => {
+        closeTourSkinMenu();
+        await previewTourSkin(returnSkinId, myGen);
+        if (myGen !== tourAnimGen || !state.tourActive) return;
+        repositionTourFocus(["#skin-select"], 5);
+        if (el.tourNext) el.tourNext.disabled = false;
+      }, 6150);
+      return false;
+    }
 
     if (demoMode === "mini-btn") {
       resetTourDemoOverlays();
@@ -8810,6 +9005,101 @@
       return false;
     }
 
+    if (demoMode === "sys-status-btn") {
+      resetTourDemoOverlays();
+      const { platform, isPortable, canAutoInstall } = getTourSystemPlatformMode();
+      const curVer = state.tourSnapshot?.appUpdateInfo?.current_version || "1.0.0";
+      const nextVer = bumpTourPatchVersion(curVer);
+
+      state.appUpdateInfo = {
+        current_version: curVer,
+        latest_version: curVer,
+        update_available: false,
+        can_auto_install: canAutoInstall,
+        is_portable: isPortable,
+        platform,
+        release_url: "https://github.com/Josewcab/AmpEar/releases",
+        notes: "",
+      };
+      state.ytdlpUpdateAvailable = false;
+      state.ytdlpLatestVersion = null;
+      state.ytdlpAlertFlag = false;
+      state.jsRuntimeInfo = {
+        installed: false,
+        kind: "",
+        current_version: "",
+        latest_version: "",
+        update_available: false,
+      };
+      state.jsRuntimeRequiredFlag = false;
+      renderSystemStatusButton();
+
+      scheduleTourDemoTimer(() => {
+        state.appUpdateInfo = {
+          ...state.appUpdateInfo,
+          latest_version: nextVer,
+          update_available: true,
+        };
+        state.ytdlpUpdateAvailable = true;
+        state.ytdlpLatestVersion = "2027.01.15";
+        renderSystemStatusButton();
+        repositionTourFocus(["#system-status-btn"], { x: 4, y: 2 }, "above");
+      }, 850);
+
+      scheduleTourDemoTimer(() => {
+        state.ytdlpAlertFlag = true;
+        renderSystemStatusButton();
+        el.tourSpotlight?.classList.add("is-alert");
+        el.tourCard?.classList.add("is-alert");
+        repositionTourFocus(["#system-status-btn"], { x: 4, y: 2 }, "above");
+      }, 1950);
+      return false;
+    }
+
+    if (demoMode === "sys-status-modal") {
+      resetTourDemoOverlays();
+      const { platform, isPortable, canAutoInstall } = getTourSystemPlatformMode();
+      const curVer = state.tourSnapshot?.appUpdateInfo?.current_version || "1.0.0";
+      const nextVer = bumpTourPatchVersion(curVer);
+
+      state.appUpdateInfo = {
+        current_version: curVer,
+        latest_version: nextVer,
+        update_available: true,
+        can_auto_install: canAutoInstall,
+        is_portable: isPortable,
+        platform,
+        release_url: "https://github.com/Josewcab/AmpEar/releases",
+        notes: "",
+      };
+      state.ytdlpUpdateAvailable = true;
+      state.ytdlpLatestVersion = "2027.01.15";
+      state.ytdlpAlertFlag = true;
+      state.jsRuntimeInfo = {
+        installed: false,
+        kind: "",
+        current_version: "",
+        latest_version: "",
+        update_available: false,
+      };
+      state.jsRuntimeRequiredFlag = false;
+
+      if (el.systemStatusModal) {
+        renderSystemStatusUI();
+        el.systemStatusModal.classList.add("tour-modal-top");
+        el.systemStatusModal.classList.remove("hidden");
+        el.systemStatusModal.setAttribute("aria-hidden", "false");
+      }
+
+      scheduleTourDemoTimer(() => {
+        const actionBtn = el.sysComponentsList?.querySelector(
+          ".sys-comp-row:first-child .sys-comp-action"
+        );
+        actionBtn?.classList.add("is-tour-pulse");
+      }, 380);
+      return false;
+    }
+
     return false;
   }
 
@@ -8820,6 +9110,14 @@
       bodyKey: "tour.s1_body",
       pad: 1,
       wantEq: false,
+    },
+    {
+      selectors: ["#skin-select"],
+      titleKey: "tour.s1a_title",
+      bodyKey: "tour.s1a_body",
+      pad: 5,
+      wantEq: false,
+      demoMode: "skin-demo",
     },
     {
       selectors: ["#btn-mini"],
@@ -9048,11 +9346,37 @@
       demoMode: "discover-refresh",
     },
     {
-      selectors: [".playlist-footer", ".statusbar"],
+      selectors: [".playlist-footer"],
       titleKey: "tour.s7_title",
       bodyKey: "tour.s7_body",
-      pad: 1,
+      pad: 2,
       wantEq: false,
+    },
+    {
+      selectors: ["#system-status-btn"],
+      titleKey: "tour.s7b_title",
+      bodyKey: "tour.s7b_body",
+      pad: { x: 4, y: 2 },
+      spotlightPill: true,
+      wantEq: false,
+      demoMode: "sys-status-btn",
+      preferSide: "above",
+    },
+    {
+      selectors: ["#sys-components-list .sys-comp-row:first-child .sys-comp-action"],
+      titleKey: "tour.s7c_title",
+      bodyKeyFn: () => {
+        const { mode } = getTourSystemPlatformMode();
+        if (mode === "macos") return "tour.s7c_body_macos";
+        if (mode === "portable") return "tour.s7c_body_portable";
+        if (mode === "manual") return "tour.s7c_body_manual";
+        return "tour.s7c_body_auto";
+      },
+      pad: 6,
+      softScrim: true,
+      avoidSelector: "#system-status-modal .sys-modal-card",
+      wantEq: false,
+      demoMode: "sys-status-modal",
     },
     {
       selectors: [],
@@ -9095,10 +9419,22 @@
     if (!Number.isFinite(minL)) return null;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const left = Math.max(1, minL - pad);
-    const top = Math.max(1, minT - pad);
-    const right = Math.min(vw - 1, maxR + pad);
-    const bottom = Math.min(vh - 1, maxB + pad);
+    const padX = typeof pad === "object" && pad !== null ? Number(pad.x ?? 4) : Number(pad ?? 4);
+    const padY = typeof pad === "object" && pad !== null ? Number(pad.y ?? 4) : Number(pad ?? 4);
+    const targetH = maxB - minT;
+    let effPadTop = padY;
+    let effPadBottom = padY;
+    if (targetH <= 40) {
+      const availTop = Math.max(0, minT - 0.5);
+      const availBottom = Math.max(0, vh - 0.5 - maxB);
+      const symY = Math.min(padY, availTop, availBottom);
+      effPadTop = symY;
+      effPadBottom = symY;
+    }
+    const left = Math.max(1, minL - padX);
+    const top = Math.max(0.5, minT - effPadTop);
+    const right = Math.min(vw - 1, maxR + padX);
+    const bottom = Math.min(vh - 0.5, maxB + effPadBottom);
     return {
       left,
       top,
@@ -9107,6 +9443,71 @@
       right,
       bottom,
     };
+  }
+
+  function repositionTourFocus(selectors, pad = 4, preferSide = null, avoidSelector = null) {
+    if (!state.tourActive || !el.tourOverlay || !el.tourCard || !el.tourSpotlight) return;
+    const rect = computeTourTargetRect(selectors, pad);
+    if (!rect) return;
+
+    el.tourOverlay.classList.remove("is-centered");
+    el.tourSpotlight.classList.remove("is-hidden");
+    el.tourCard.classList.remove("is-centered");
+    el.tourSpotlight.style.left = `${Math.round(rect.left)}px`;
+    el.tourSpotlight.style.top = `${Math.round(rect.top)}px`;
+    el.tourSpotlight.style.width = `${Math.round(rect.width)}px`;
+    el.tourSpotlight.style.height = `${Math.round(rect.height)}px`;
+
+    // Measure card after updating content, then place cleanly below or above spotlight
+    el.tourCard.style.top = "10px";
+    el.tourCard.style.left = "10px";
+    const cardRect = el.tourCard.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const gap = 12;
+
+    const avoidRect = avoidSelector ? computeTourTargetRect([avoidSelector], 0) : null;
+    let placeBelow;
+    let cardTop;
+    let hideCaret = false;
+
+    if (avoidRect) {
+      const spaceBelowAvoid = vh - avoidRect.bottom - 10 - 8;
+      const spaceAboveAvoid = avoidRect.top - 10 - 8;
+      placeBelow = spaceBelowAvoid >= cardRect.height || spaceBelowAvoid >= spaceAboveAvoid;
+      cardTop = placeBelow ? avoidRect.bottom + 10 : avoidRect.top - cardRect.height - 10;
+      hideCaret = true;
+    } else {
+      const spaceBelow = vh - rect.bottom - gap - 8;
+      const spaceAbove = rect.top - gap - 8;
+      placeBelow =
+        preferSide === "above"
+          ? spaceAbove < cardRect.height && spaceBelow > spaceAbove
+          : spaceBelow >= cardRect.height || spaceBelow >= spaceAbove;
+      cardTop = placeBelow ? rect.bottom + gap : rect.top - cardRect.height - gap;
+    }
+
+    cardTop = Math.max(8, Math.min(vh - cardRect.height - 8, cardTop));
+
+    const anchorCenterX = avoidRect
+      ? avoidRect.left + avoidRect.width / 2
+      : rect.left + rect.width / 2;
+    let cardLeft = anchorCenterX - cardRect.width / 2;
+    cardLeft = Math.max(10, Math.min(vw - cardRect.width - 10, cardLeft));
+
+    el.tourCard.style.top = `${Math.round(cardTop)}px`;
+    el.tourCard.style.left = `${Math.round(cardLeft)}px`;
+
+    if (el.tourCaret) {
+      if (hideCaret) {
+        el.tourCaret.classList.add("hidden");
+      } else {
+        el.tourCaret.classList.remove("hidden", "pos-top", "pos-bottom");
+        el.tourCaret.classList.add(placeBelow ? "pos-top" : "pos-bottom");
+        const caretX = Math.max(18, Math.min(cardRect.width - 28, anchorCenterX - cardLeft - 5));
+        el.tourCaret.style.left = `${Math.round(caretX)}px`;
+      }
+    }
   }
 
   function renderTourStep(skipDemoSetup = false) {
@@ -9127,9 +9528,11 @@
     const isSteel = Boolean(step.steelAccent);
     const isPill = Boolean(step.spotlightPill);
     const isNoScrim = Boolean(step.noScrim);
+    const isSoftScrim = Boolean(step.softScrim);
 
+    const resolvedBodyKey = typeof step.bodyKeyFn === "function" ? step.bodyKeyFn() : step.bodyKey;
     el.tourTitle.textContent = t(step.titleKey);
-    el.tourBody.textContent = t(step.bodyKey);
+    el.tourBody.textContent = t(resolvedBodyKey);
     el.tourStepPill.textContent = `${idx + 1} / ${total}`;
     el.tourSkip.textContent = t("tour.skip");
     el.tourSkip.style.visibility = isLast ? "hidden" : "visible";
@@ -9149,6 +9552,7 @@
     el.tourSpotlight.classList.toggle("is-steel", isSteel);
     el.tourSpotlight.classList.toggle("is-pill", isPill);
     el.tourSpotlight.classList.toggle("no-scrim", isNoScrim);
+    el.tourSpotlight.classList.toggle("is-soft-scrim", isSoftScrim);
     el.tourCard.classList.toggle("is-discover", isDiscover);
     el.tourCard.classList.toggle("is-steel", isSteel);
 
@@ -9163,45 +9567,7 @@
       return;
     }
 
-    el.tourOverlay.classList.remove("is-centered");
-    el.tourSpotlight.classList.remove("is-hidden");
-    el.tourCard.classList.remove("is-centered");
-    el.tourSpotlight.style.left = `${Math.round(rect.left)}px`;
-    el.tourSpotlight.style.top = `${Math.round(rect.top)}px`;
-    el.tourSpotlight.style.width = `${Math.round(rect.width)}px`;
-    el.tourSpotlight.style.height = `${Math.round(rect.height)}px`;
-
-    // Measure card after updating content, then place cleanly below or above spotlight
-    el.tourCard.style.top = "10px";
-    el.tourCard.style.left = "10px";
-    const cardRect = el.tourCard.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const gap = 12;
-
-    const spaceBelow = vh - rect.bottom - gap - 8;
-    const spaceAbove = rect.top - gap - 8;
-    const placeBelow =
-      step.preferSide === "above"
-        ? spaceAbove < cardRect.height && spaceBelow > spaceAbove
-        : spaceBelow >= cardRect.height || spaceBelow >= spaceAbove;
-
-    let cardTop = placeBelow ? rect.bottom + gap : rect.top - cardRect.height - gap;
-    cardTop = Math.max(8, Math.min(vh - cardRect.height - 8, cardTop));
-
-    const targetCenterX = rect.left + rect.width / 2;
-    let cardLeft = targetCenterX - cardRect.width / 2;
-    cardLeft = Math.max(10, Math.min(vw - cardRect.width - 10, cardLeft));
-
-    el.tourCard.style.top = `${Math.round(cardTop)}px`;
-    el.tourCard.style.left = `${Math.round(cardLeft)}px`;
-
-    if (el.tourCaret) {
-      el.tourCaret.classList.remove("hidden", "pos-top", "pos-bottom");
-      el.tourCaret.classList.add(placeBelow ? "pos-top" : "pos-bottom");
-      const caretX = Math.max(18, Math.min(cardRect.width - 28, targetCenterX - cardLeft - 5));
-      el.tourCaret.style.left = `${Math.round(caretX)}px`;
-    }
+    repositionTourFocus(step.selectors, step.pad || 4, step.preferSide || null, step.avoidSelector || null);
   }
 
   function closeOnboardingTour(markCompleted = true) {
@@ -9225,6 +9591,7 @@
     hideContextMenu();
     closePlaylistPicker();
     closeTrackPlPopover();
+    closeSystemStatusModal();
     dismissDiscoverTagCoachmark(true);
     state.tourSavedEqOpen = Boolean(el.eqPanel && !el.eqPanel.classList.contains("hidden"));
     if (state.isMiniMode) {
