@@ -10,7 +10,8 @@
     "build": "tauri build",
     "build:portable": "powershell -ExecutionPolicy Bypass -File scripts/build-portable.ps1",
     "update:logo": "powershell -ExecutionPolicy Bypass -File scripts/update-logo.ps1",
-    "check:deps": "powershell -ExecutionPolicy Bypass -File scripts/check-deps.ps1"
+    "check:deps": "powershell -ExecutionPolicy Bypass -File scripts/check-deps.ps1",
+    "release:bump": "powershell -ExecutionPolicy Bypass -File scripts/bump-version.ps1"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.5.0"
