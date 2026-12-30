@@ -46,10 +46,10 @@
       "f3.title": "Playlists reales en disco",
       "f3.body": "Cada lista se guarda automáticamente en un archivo .ampear.json limpio. Importa, exporta, mezcla con Shuffle real, salta con JMP (J) y detecta fuentes borradas.",
       "f4.title": "Skins CSS y Skin Packs",
-      "f4.body": "4 skins incluidas y soporte para carpetas Skin Pack con texturas, sprites y fuentes locales 100% offline y sandboxed. Crea las tuyas siguiendo nuestra guía.",
+      "f4.body": "5 skins incluidas (con Official por defecto y Classic retro) más soporte para Skin Packs con texturas, sprites y fuentes locales 100% offline y sandboxed.",
       "f4.link": "Ver guía de Skins →",
-      "f5.title": "Motor yt-dlp actualizable en 1 clic",
-      "f5.body": "Si YouTube cambia algo, actualiza el motor desde dentro de AmpEar contra GitHub oficial con verificación obligatoria SHA-256, sin consola ni reinstalar.",
+      "f5.title": "Actualizaciones en 1 clic con firma",
+      "f5.body": "Panel de estado integrado para actualizar AmpEar, el motor yt-dlp y el complemento JS Deno (si algún día hiciera falta) con firma criptográfica y SHA-256, sin tocar tus playlists.",
       "f6.title": "Privacidad real y multi-fuente",
       "f6.body": "Reproduce YouTube, SoundCloud, Bandcamp y archivos locales (MP3, FLAC, WAV, OGG, M4A, OPUS). Cero cuentas, cero cookies, proxy exclusivo en 127.0.0.1.",
       "anim.official": "AUDIO OFICIAL",
@@ -127,10 +127,10 @@
       "f3.title": "Real playlists on disk",
       "f3.body": "Each playlist auto-saves to its own clean .ampear.json file. Import, export, true Fisher-Yates Shuffle, JMP (J) quick-jump, and removed-source badges.",
       "f4.title": "CSS Skins & Folder Skin Packs",
-      "f4.body": "4 built-in skins plus sandboxed community Skin Packs with local textures, sprites and pixel fonts — 100% offline. Build your own with our guide.",
+      "f4.body": "5 built-in skins (Official default + retro Classic & more) plus sandboxed community Skin Packs with local textures, sprites and pixel fonts — 100% offline.",
       "f4.link": "Read the Skins Guide →",
-      "f5.title": "1-click official yt-dlp updater",
-      "f5.body": "Whenever YouTube changes, update the engine inside AmpEar directly from official GitHub Releases with mandatory SHA-256 verification.",
+      "f5.title": "Signed 1-click system updates",
+      "f5.body": "Built-in status center to update AmpEar, the yt-dlp audio engine, and on-demand Deno JS helper directly from GitHub with Ed25519 / SHA-256 verification and playlists intact.",
       "f6.title": "True privacy & multi-source",
       "f6.body": "Plays YouTube, SoundCloud, Bandcamp and local audio (MP3, FLAC, WAV, OGG, M4A, OPUS). Zero accounts, zero cookies, localhost-only 127.0.0.1 proxy.",
       "anim.official": "OFFICIAL AUDIO",
@@ -216,12 +216,12 @@
     if (elDemoSkinSelect.value) setSkin(elDemoSkinSelect.value);
   });
 
-  // ---- Interactive Live AmpEar Deck ----
+  // ---- Interactive Live AmpEar Deck (Public-Domain Classical Showcase) ----
   const DEMO_TRACKS = [
-    { title: "Tatsuro Yamashita - Ride on Time (1980)", artist: "Tatsuro Yamashita", dur: 257, kbps: 130 },
-    { title: "Mariya Takeuchi - Plastic Love", artist: "Mariya Takeuchi", dur: 295, kbps: 134 },
-    { title: "Daft Punk - Instant Crush (feat. Julian Casablancas)", artist: "Daft Punk", dur: 337, kbps: 142 },
-    { title: "Soda Stereo - De Música Ligera", artist: "Soda Stereo", dur: 212, kbps: 129 },
+    { title: "Ludwig van Beethoven - Moonlight Sonata (Op. 27 No. 2)", artist: "Ludwig van Beethoven", dur: 318, kbps: 130 },
+    { title: "Claude Debussy - Clair de Lune", artist: "Claude Debussy", dur: 295, kbps: 134 },
+    { title: "Frédéric Chopin - Nocturne Op. 9 No. 2", artist: "Frédéric Chopin", dur: 272, kbps: 142 },
+    { title: "Antonio Vivaldi - Four Seasons: Spring", artist: "Antonio Vivaldi", dur: 216, kbps: 129 },
   ];
   const DEMO_TOTAL_DUR = DEMO_TRACKS.reduce((acc, tr) => acc + tr.dur, 0);
 
@@ -809,12 +809,12 @@
     const fsTab = document.getElementById("fs-tab");
     const fsResults = document.getElementById("fs-results");
     const searchFrames = [
-      { typed: "ta", ghost: "tsuro yamashita", tab: false, res: false },
-      { typed: "tats", ghost: "uro yamashita", tab: false, res: false },
-      { typed: "tats", ghost: "uro yamashita", tab: true, res: false },
-      { typed: "tatsuro yamashita", ghost: "", tab: false, res: true },
-      { typed: "tatsuro yamashita", ghost: "", tab: false, res: true },
-      { typed: "tatsuro yamashita", ghost: "", tab: false, res: true },
+      { typed: "be", ghost: "ethoven moonlight", tab: false, res: false },
+      { typed: "beet", ghost: "hoven moonlight", tab: false, res: false },
+      { typed: "beet", ghost: "hoven moonlight", tab: true, res: false },
+      { typed: "beethoven moonlight", ghost: "", tab: false, res: true },
+      { typed: "beethoven moonlight", ghost: "", tab: false, res: true },
+      { typed: "beethoven moonlight", ghost: "", tab: false, res: true },
     ];
     let searchStep = 3;
     function applySearchFrame(step) {
@@ -833,9 +833,9 @@
     const fmTrack = document.getElementById("fm-track");
     const fmKeys = Array.from(document.querySelectorAll("[data-fm-key]"));
     const fmTracks = [
-      "Ride on Time — Tatsuro Yamashita",
-      "Plastic Love — Mariya Takeuchi",
-      "Instant Crush — Daft Punk",
+      "Moonlight Sonata — Ludwig van Beethoven",
+      "Clair de Lune — Claude Debussy",
+      "Nocturne Op. 9 No. 2 — Frédéric Chopin",
     ];
     let fmIdx = 0;
     let fmPaused = false;
@@ -896,6 +896,7 @@
     const fskLabel = document.getElementById("fsk-label");
     const fskDots = Array.from(document.querySelectorAll("#fsk-dots i"));
     const skinCycle = [
+      { id: "official", name: "Official" },
       { id: "classic", name: "Classic" },
       { id: "minimal-dark", name: "Minimal Dark" },
       { id: "retro-amber", name: "Retro Amber" },
@@ -911,7 +912,7 @@
     }
 
     fskStage?.addEventListener("click", () => {
-      const activePreview = fskStage.dataset.previewSkin || "classic";
+      const activePreview = fskStage.dataset.previewSkin || "official";
       setSkin(activePreview);
       skinStep = (skinStep + 1) % skinCycle.length;
       applySkinPreview(skinStep);

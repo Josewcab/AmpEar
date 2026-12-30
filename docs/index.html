@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-skin="classic">
+<html lang="es" data-skin="official">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -34,7 +34,8 @@
 
         <div class="nav-controls">
           <div class="skin-dots" role="group" aria-label="Skin">
-            <button class="skin-dot is-active" data-skin-pick="classic" title="Classic" aria-label="Skin Classic"></button>
+            <button class="skin-dot is-active" data-skin-pick="official" title="Official" aria-label="Skin Official"></button>
+            <button class="skin-dot" data-skin-pick="classic" title="Classic" aria-label="Skin Classic"></button>
             <button class="skin-dot" data-skin-pick="minimal-dark" title="Minimal Dark" aria-label="Skin Minimal Dark"></button>
             <button class="skin-dot" data-skin-pick="retro-amber" title="Retro Amber" aria-label="Skin Retro Amber"></button>
             <button class="skin-dot" data-skin-pick="paper-light" title="Paper Light" aria-label="Skin Paper Light"></button>
@@ -131,6 +132,7 @@
                   <div class="demo-title-left">
                     <span id="demo-led" class="demo-led playing"></span>
                     <select id="demo-skin-select" class="demo-skin-select" aria-label="Skin">
+                      <option value="official" selected>Official</option>
                       <option value="classic">Classic</option>
                       <option value="minimal-dark">Minimal Dark</option>
                       <option value="retro-amber">Retro Amber</option>
@@ -161,7 +163,7 @@
 
                   <div class="demo-lcd-right">
                     <div class="demo-marquee-box">
-                      <span id="demo-marquee" class="demo-marquee">TATSURO YAMASHITA — RIDE ON TIME</span>
+                      <span id="demo-marquee" class="demo-marquee">LUDWIG VAN BEETHOVEN — MOONLIGHT SONATA</span>
                     </div>
                     <div class="demo-specs">
                       <span class="spec-box"><b id="demo-kbps">130</b></span>
@@ -204,7 +206,7 @@
                   <div class="demo-modes">
                     <button id="demo-shuf" class="demo-mode-btn" type="button"><i class="mode-led"></i> SHUFFLE</button>
                     <button id="demo-rep" class="demo-mode-btn is-on" type="button"><i class="mode-led"></i> RPT</button>
-                    <img class="demo-corner-logo" src="./ampear-logo.png" alt="" width="20" height="20" />
+                    <img class="demo-corner-logo" src="./ampear-logo-flat.png" alt="" width="20" height="20" />
                   </div>
                 </div>
 
@@ -235,8 +237,8 @@
                     </div>
                   </div>
                   <div class="demo-pl-tools" aria-hidden="true">
-                    <span class="demo-tool-btn">+</span>
                     <span class="demo-tool-btn is-fire">🔥</span>
+                    <span class="demo-tool-btn">⋯</span>
                   </div>
                 </div>
 
@@ -254,7 +256,7 @@
                 </div>
                 <div class="demo-statusbar">
                   <span id="demo-status-txt" data-i18n="deck.status_ready">Reproduciendo · Audio oficial</span>
-                  <span class="demo-ytdlp-ver">yt-dlp 2026.12</span>
+                  <span class="demo-sys-check" title="Sistema al día" aria-hidden="true">✓</span>
                 </div>
               </div>
 
@@ -264,8 +266,8 @@
                 <div class="mini-lcd-box">
                   <canvas id="mini-demo-vis" width="26" height="24"></canvas>
                   <div class="mini-lcd-txt">
-                    <div id="mini-demo-title" class="mini-title">Tatsuro Yamashita - Ride on Time</div>
-                    <div id="mini-demo-time" class="mini-time">01:42 / 04:17</div>
+                    <div id="mini-demo-title" class="mini-title">Beethoven - Moonlight Sonata</div>
+                    <div id="mini-demo-time" class="mini-time">01:42 / 05:18</div>
                   </div>
                 </div>
                 <div class="mini-nav">
@@ -278,7 +280,10 @@
 
             <!-- Skin Switcher Strip -->
             <div class="stage-skins" id="skins">
-              <button class="skin-chip is-active" data-skin-pick="classic" type="button">
+              <button class="skin-chip is-active" data-skin-pick="official" type="button">
+                <span class="swatch swatch-official"></span> Official
+              </button>
+              <button class="skin-chip" data-skin-pick="classic" type="button">
                 <span class="swatch swatch-classic"></span> Classic
               </button>
               <button class="skin-chip" data-skin-pick="minimal-dark" type="button">
@@ -322,25 +327,25 @@
                     <button id="disc-btn-free" class="disc-seg-btn" type="button" data-i18n="disc.free">Libre</button>
                   </div>
                   <div id="disc-tags-mock" class="disc-tags-mock">
-                    <span class="disc-chip">city pop <button type="button" class="disc-chip-x" aria-label="Quitar">×</button></span>
-                    <span class="disc-chip">80s <button type="button" class="disc-chip-x" aria-label="Quitar">×</button></span>
-                    <span class="disc-chip">japan <button type="button" class="disc-chip-x" aria-label="Quitar">×</button></span>
+                    <span class="disc-chip">classical <button type="button" class="disc-chip-x" aria-label="Quitar">×</button></span>
+                    <span class="disc-chip">piano <button type="button" class="disc-chip-x" aria-label="Quitar">×</button></span>
+                    <span class="disc-chip">romantic <button type="button" class="disc-chip-x" aria-label="Quitar">×</button></span>
                   </div>
                 </div>
                 <ul id="disc-list-mock" class="disc-list-mock">
                   <li class="disc-row">
                     <span class="disc-idx">1.</span>
-                    <span class="disc-name"><b>Tatsuro Yamashita</b> — Sparkle</span>
+                    <span class="disc-name"><b>Ludwig van Beethoven</b> — Moonlight Sonata</span>
                     <button class="disc-save-btn" type="button" title="Guardar en playlist">♪+</button>
                   </li>
                   <li class="disc-row">
                     <span class="disc-idx">2.</span>
-                    <span class="disc-name"><b>Mariya Takeuchi</b> — Plastic Love</span>
+                    <span class="disc-name"><b>Claude Debussy</b> — Clair de Lune</span>
                     <button class="disc-save-btn" type="button" title="Guardar en playlist">♪+</button>
                   </li>
                   <li class="disc-row">
                     <span class="disc-idx">3.</span>
-                    <span class="disc-name"><b>Toshiki Kadomatsu</b> — Offshore</span>
+                    <span class="disc-name"><b>Frédéric Chopin</b> — Nocturne Op. 9 No. 2</span>
                     <button class="disc-save-btn" type="button" title="Guardar en playlist">♪+</button>
                   </li>
                 </ul>
@@ -389,18 +394,18 @@
                 <div class="fs-search-bar">
                   <span class="fs-search-ico">⌕</span>
                   <span class="fs-search-text">
-                    <span id="fs-typed">tats</span><span id="fs-ghost" class="fs-ghost">uro yamashita</span><span class="fs-caret"></span>
+                    <span id="fs-typed">beet</span><span id="fs-ghost" class="fs-ghost">hoven moonlight</span><span class="fs-caret"></span>
                   </span>
                   <kbd id="fs-tab" class="fs-kbd">Tab</kbd>
                 </div>
                 <div class="fs-results" id="fs-results">
                   <div class="fs-res-row is-official">
-                    <span class="fs-res-title">Tatsuro Yamashita — Sparkle</span>
+                    <span class="fs-res-title">Beethoven — Moonlight Sonata</span>
                     <span class="fs-badge-off" data-i18n="anim.official">AUDIO OFICIAL</span>
                   </div>
                   <div class="fs-res-row is-mv">
-                    <span class="fs-res-title">Sparkle (Official MV +48s intro)</span>
-                    <span class="fs-res-dur">05:02</span>
+                    <span class="fs-res-title">Moonlight Sonata (Live +48s intro)</span>
+                    <span class="fs-res-dur">06:06</span>
                   </div>
                 </div>
               </div>
@@ -418,7 +423,7 @@
                       <i></i><i></i><i></i><i></i><i></i>
                     </div>
                   </div>
-                  <div class="fm-osd-track" id="fm-track">Ride on Time — Tatsuro Yamashita</div>
+                  <div class="fm-osd-track" id="fm-track">Moonlight Sonata — Ludwig van Beethoven</div>
                 </div>
                 <div class="fm-keys">
                   <button type="button" class="fm-key" data-fm-key="prev" tabindex="-1">⏮</button>
@@ -441,9 +446,9 @@
                   </div>
                 </div>
                 <div class="fp-list" id="fp-list">
-                  <div class="fp-row" data-fp-id="0"><span>1.</span><em>Sparkle</em><b>04:14</b></div>
-                  <div class="fp-row" data-fp-id="1"><span>2.</span><em>Plastic Love</em><b>04:53</b></div>
-                  <div class="fp-row" data-fp-id="2"><span>3.</span><em>Instant Crush</em><b>05:37</b></div>
+                  <div class="fp-row" data-fp-id="0"><span>1.</span><em>Moonlight Sonata</em><b>05:18</b></div>
+                  <div class="fp-row" data-fp-id="1"><span>2.</span><em>Clair de Lune</em><b>04:55</b></div>
+                  <div class="fp-row" data-fp-id="2"><span>3.</span><em>Nocturne Op. 9 No. 2</em><b>04:32</b></div>
                 </div>
               </div>
               <h3 data-i18n="f3.title">Playlists reales en disco</h3>
@@ -452,7 +457,7 @@
 
             <!-- 4. CSS Skins & Skin Packs -->
             <div class="feat-card reveal">
-              <div class="feat-stage fs-skin-stage" id="anim-skins" data-preview-skin="classic" title="Clic para aplicar esta skin">
+              <div class="feat-stage fs-skin-stage" id="anim-skins" data-preview-skin="official" title="Clic para aplicar esta skin">
                 <div class="fsk-mini-win">
                   <div class="fsk-bar">
                     <span class="fsk-title">AMPEAR</span>
@@ -470,33 +475,33 @@
                 </div>
                 <div class="fsk-caption">
                   <span class="fsk-dots-nav" id="fsk-dots">
-                    <i class="is-active"></i><i></i><i></i><i></i>
+                    <i class="is-active"></i><i></i><i></i><i></i><i></i>
                   </span>
-                  <span id="fsk-label" class="fsk-label">Classic</span>
+                  <span id="fsk-label" class="fsk-label">Official</span>
                 </div>
               </div>
               <h3 data-i18n="f4.title">Skins CSS y Skin Packs</h3>
-              <p data-i18n="f4.body">4 skins incluidas y soporte para carpetas Skin Pack con texturas, sprites y fuentes locales 100% offline y sandboxed. Crea las tuyas siguiendo nuestra guía.</p>
+              <p data-i18n="f4.body">5 skins incluidas (con Official por defecto y Classic retro) más soporte para Skin Packs con texturas, sprites y fuentes locales 100% offline y sandboxed.</p>
               <a class="feat-link" href="https://github.com/Josewcab/AmpEar/blob/main/SKINS_GUIDE.md" target="_blank" rel="noopener noreferrer" data-i18n="f4.link">Ver guía de Skins →</a>
             </div>
 
-            <!-- 5. 1-Click yt-dlp Updater + SHA-256 -->
+            <!-- 5. Unified 1-Click Updates + SHA-256 -->
             <div class="feat-card reveal">
               <div class="feat-stage" id="anim-updater" aria-hidden="true">
                 <div class="fu-top">
-                  <span class="fu-repo">github.com/yt-dlp</span>
+                  <span class="fu-repo">AmpEar · yt-dlp · Deno</span>
                   <span id="fu-btn" class="fu-btn" data-i18n="anim.update_btn">Actualizar</span>
                 </div>
                 <div class="fu-bar-wrap">
                   <div id="fu-bar" class="fu-bar-fill"></div>
                 </div>
                 <div class="fu-foot">
-                  <span id="fu-status" class="fu-status">v2026.12 · SHA-256</span>
+                  <span id="fu-status" class="fu-status">v1.0.0 · Ed25519 / SHA-256</span>
                   <span id="fu-badge" class="fu-sha-badge" data-i18n="anim.sha_ok">✓ SHA-256 OK</span>
                 </div>
               </div>
-              <h3 data-i18n="f5.title">Motor yt-dlp actualizable en 1 clic</h3>
-              <p data-i18n="f5.body">Si YouTube cambia algo, actualiza el motor desde dentro de AmpEar contra GitHub oficial con verificación obligatoria SHA-256, sin consola ni reinstalar.</p>
+              <h3 data-i18n="f5.title">Actualizaciones en 1 clic con firma</h3>
+              <p data-i18n="f5.body">Panel de estado integrado para actualizar AmpEar, el motor yt-dlp y el complemento JS Deno (si algún día hiciera falta) con firma criptográfica y SHA-256, sin tocar tus playlists.</p>
             </div>
 
             <!-- 6. True Privacy & Multi-Source -->

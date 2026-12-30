@@ -1,5 +1,35 @@
-/* AmpEar Official GitHub Pages Landing — Zero dependencies, 4 live AmpEar skins */
+/* AmpEar Official GitHub Pages Landing — Zero dependencies, 5 live AmpEar skins */
 :root,
+html[data-skin="official"] {
+  --page-bg: #050507;
+  --page-bg-alt: #0b0b0e;
+  --card-bg: #111115;
+  --card-elev: #1a1a20;
+  --chassis: linear-gradient(180deg, #1b1b20 0%, #111115 55%, #0c0c0f 100%);
+  --chassis-hi: #34343d;
+  --chassis-lo: #030304;
+  --lcd-bg: #000000;
+  --pl-bg: #040406;
+  --border: #26262e;
+  --text: #f1f1f1;
+  --text-muted: #93939d;
+  --accent: #fdc300;
+  --accent-fg: #0b0b0d;
+  --accent-dim: rgba(253, 195, 0, 0.15);
+  --pl-active-bg: rgba(253, 195, 0, 0.16);
+  --pl-active-text: #fdc300;
+  --discover-accent: #fe9400;
+  --discover-border: #a85e00;
+  --discover-dim: rgba(254, 148, 0, 0.17);
+  --vis-bar: #fdc300;
+  --vis-mid: #fe9400;
+  --vis-top: #ffaa2b;
+  --vis-peak: #f1f1f1;
+  --mini-bg: linear-gradient(180deg, #1d1d22 0%, #101014 50%, #09090b 100%);
+  --font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", Roboto, sans-serif;
+  --font-mono: "Cascadia Mono", "JetBrains Mono", "SF Mono", Consolas, monospace;
+}
+
 html[data-skin="classic"] {
   --page-bg: #0f1320;
   --page-bg-alt: #14192a;
@@ -361,6 +391,10 @@ body.is-spotlighting[data-spotlight-sub="discover"] .showcase-grid > .card:not(.
   transition: transform 0.14s ease, box-shadow 0.16s ease;
 }
 
+.skin-dot[data-skin-pick="official"] {
+  background: radial-gradient(circle at 50% 50%, #fdc300 0 42%, #0a0a0c 47% 100%);
+  box-shadow: inset 0 0 0 1px rgba(253, 195, 0, 0.35);
+}
 .skin-dot[data-skin-pick="classic"] {
   background: radial-gradient(circle at 50% 50%, #2eff57 0 40%, #2b344d 45% 100%);
 }
@@ -1299,9 +1333,10 @@ body.is-spotlighting[data-spotlight-sub="discover"] .showcase-grid > .card:not(.
 }
 
 .demo-tab {
+  position: relative;
   height: 25px;
   padding: 0 8px;
-  border-radius: 5px 5px 0 0;
+  border-radius: 6px 6px 0 0;
   border: 1px solid var(--border);
   border-bottom: none;
   background: var(--card-bg);
@@ -1311,16 +1346,31 @@ body.is-spotlighting[data-spotlight-sub="discover"] .showcase-grid > .card:not(.
   display: flex;
   align-items: center;
   justify-content: space-between;
+  overflow: hidden;
+}
+
+.demo-tab::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: transparent;
 }
 
 .demo-tab.is-active {
   background: var(--card-elev);
   color: var(--text);
-  border-top: 2px solid var(--accent);
 }
 
-.demo-tab.is-discover {
-  border-top: 2px solid color-mix(in srgb, var(--discover-accent) 70%, transparent);
+.demo-tab.is-active::before {
+  background: var(--accent);
+}
+
+.demo-tab.is-discover::before {
+  background: color-mix(in srgb, var(--discover-accent) 55%, transparent);
 }
 
 .demo-tab-right {
@@ -1508,9 +1558,16 @@ body.is-spotlighting[data-spotlight-sub="discover"] .showcase-grid > .card:not(.
   color: var(--text-muted);
 }
 
-.demo-ytdlp-ver {
-  color: var(--accent);
-  font-weight: 700;
+.demo-sys-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 16px;
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--accent) 82%, var(--text-muted));
+  font-size: 11px;
+  font-weight: 800;
 }
 
 /* Compact Mini-Player Demo */
@@ -1643,6 +1700,10 @@ body.is-spotlighting[data-spotlight-sub="discover"] .showcase-grid > .card:not(.
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
 }
 
+.swatch-official {
+  background: radial-gradient(circle at 50% 50%, #fdc300 0 42%, #0a0a0c 47% 100%);
+  box-shadow: inset 0 0 0 1px rgba(253, 195, 0, 0.35);
+}
 .swatch-classic { background: radial-gradient(circle at 50% 50%, #2eff57 0 40%, #2b344d 45% 100%); }
 .swatch-dark { background: radial-gradient(circle at 50% 50%, #3be49c 0 40%, #151922 45% 100%); }
 .swatch-amber { background: radial-gradient(circle at 50% 50%, #f5a623 0 40%, #2d241b 45% 100%); }
@@ -2367,7 +2428,7 @@ body.is-spotlighting[data-spotlight-sub="discover"] .showcase-grid > .card:not(.
   background: color-mix(in srgb, var(--accent) 16%, #ffffff);
 }
 
-/* Card 4: Live 4-Skin Morphing Mini Deck */
+/* Card 4: Live 5-Skin Morphing Mini Deck */
 .fs-skin-stage {
   cursor: pointer;
   align-items: center;
@@ -2384,6 +2445,15 @@ body.is-spotlighting[data-spotlight-sub="discover"] .showcase-grid > .card:not(.
   background: var(--fsk-shell, linear-gradient(180deg, #3f4859, #242a36));
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
   transition: background 0.4s ease, border-color 0.4s ease;
+}
+
+.fs-skin-stage[data-preview-skin="official"] {
+  --fsk-shell: linear-gradient(180deg, #1b1b20, #0d0d10);
+  --fsk-bar: linear-gradient(90deg, #101014, #1c1c22);
+  --fsk-border: #383842;
+  --fsk-lcd: #000000;
+  --fsk-accent: #fdc300;
+  --fsk-title: #f1f1f1;
 }
 
 .fs-skin-stage[data-preview-skin="classic"] {
