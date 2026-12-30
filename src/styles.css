@@ -3556,6 +3556,14 @@ body {
 .track-item:hover .track-dur,
 .track-item.is-picker-target .track-dur {
   opacity: 0;
+  min-width: 24px;
+}
+
+/* Reserve full width for both `♪+` (26..50px) and `×` (2..26px) on hover so
+   `.track-badge-repeat` and `.track-badge-dead` never collide with `♪+`. */
+.track-item:has(.track-add-pl):hover .track-dur,
+.track-item.is-picker-target:has(.track-add-pl) .track-dur {
+  min-width: 48px;
 }
 
 .track-item:hover .track-rm,

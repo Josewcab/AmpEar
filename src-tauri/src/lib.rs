@@ -1161,6 +1161,11 @@ fn update_os_media_state(state: State<'_, AppState>, payload: OsMediaStatePayloa
 }
 
 #[tauri::command]
+fn is_dev_mode() -> bool {
+    cfg!(debug_assertions)
+}
+
+#[tauri::command]
 fn clear_discover_pool_cache() {
     artist_radio::clear_persistent_discover_pool();
 }
@@ -1229,6 +1234,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             check_ytdlp,
+            is_dev_mode,
             check_ytdlp_update,
             update_ytdlp,
             check_js_runtime_status,

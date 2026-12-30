@@ -10265,6 +10265,22 @@
   const SPLASH_MIN_MS = 1050;
   const splashStartMs = performance.now();
   let splashDismissPromise = null;
+  let isDevMode = false;
+
+  // Block accidental browser reload shortcuts (F5 / Ctrl+R / Cmd+R) in release builds;
+  // keep them enabled in dev mode (`cfg!(debug_assertions)`) for rapid UI iteration.
+  window.addEventListener(
+    "keydown",
+    (ev) => {
+      if (isDevMode) return;
+      const mod = ev.ctrlKey || ev.metaKey;
+      if (ev.key === "F5" || (mod && (ev.key === "r" || ev.key === "R"))) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+    },
+    true
+  );
 
   function dismissStartupSplash() {
     if (splashDismissPromise) return splashDismissPromise;
@@ -10301,6 +10317,12 @@
     if (!invoke) {
       setStatus(t("status.outside_tauri"), "error");
       return;
+    }
+
+    try {
+      isDevMode = Boolean(await invoke("is_dev_mode"));
+    } catch (_) {
+      isDevMode = false;
     }
 
     try {
