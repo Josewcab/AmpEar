@@ -1771,6 +1771,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.role = "option";
+      btn.dataset.playlistId = pl.id;
       btn.setAttribute("aria-selected", isActive ? "true" : "false");
       btn.className =
         "pl-picker-item" +
@@ -1901,6 +1902,11 @@
       ev.stopPropagation();
       closePlaylistPicker();
       armCtxDismissSwallow();
+    });
+    el.plPickerBackdrop.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closePlaylistPicker();
     });
   }
 
@@ -3977,10 +3983,15 @@
       ? state.playlists.find((p) => p.id === targetId) || getActivePlaylist()
       : getActivePlaylist();
     if (!pl || pl.isDiscover || pl.id === DISCOVER_PLAYLIST_ID) return;
+    const switched = state.activePlaylistId !== pl.id;
     state.lastNormalPlaylistId = pl.id;
     state.activePlaylistId = pl.id;
     state.renamingPlaylistId = pl.id;
     renderPlaylistTabs();
+    if (switched) {
+      renderPlaylist();
+      scheduleSave();
+    }
   }
 
   function finishRenamePlaylist(save, rawValue = null) {
@@ -9997,48 +10008,74 @@
       return;
     }
 
+    const pickerItem = ev.target.closest(".pl-picker-item");
+    if (pickerItem) {
+      const plId = pickerItem.dataset.playlistId;
+      if (!plId) return;
+      showPlaylistContextMenu(ev.clientX, ev.clientY, plId);
+      return;
+    }
+
+    // Ignore right-clicks on non-item areas of the open playlist picker (header/footer)
+    if (ev.target.closest("#pl-picker-menu")) {
+      hideContextMenu();
+      return;
+    }
+
     const tabEl = ev.target.closest(".pl-tab");
     if (tabEl) {
       const plId = tabEl.dataset.playlistId;
       if (!plId) return;
-      const targetPl = state.playlists.find((p) => p.id === plId);
-      const isDisc = Boolean(targetPl && (targetPl.isDiscover || targetPl.id === DISCOVER_PLAYLIST_ID));
-      showContextMenu(ev.clientX, ev.clientY, [
-        {
-          label: t("ctx.rename_pl"),
-          icon: "edit",
-          shortcut: "F2",
-          disabled: isDisc,
-          action: () => startRenamePlaylist(plId),
-        },
-        {
-          label: t("ctx.duplicate_pl"),
-          icon: "copy",
-          action: () => duplicatePlaylist(plId),
-        },
-        {
-          label: t("ctx.export_pl"),
-          icon: "export",
-          action: () => {
-            if (plId !== state.activePlaylistId) switchPlaylist(plId);
-            el.btnExportPl.click();
-          },
-        },
-        { sep: true },
-        {
-          label: t("ctx.delete_pl"),
-          icon: "trash",
-          danger: true,
-          disabled: !isDisc && getNormalPlaylists().length <= 1,
-          action: () => deletePlaylistById(plId),
-        },
-      ]);
+      showPlaylistContextMenu(ev.clientX, ev.clientY, plId);
       return;
     }
 
     // General AmpEar deck/chrome context menu
     showDeckContextMenu(ev.clientX, ev.clientY);
   });
+
+  function showPlaylistContextMenu(x, y, plId) {
+    const targetPl = state.playlists.find((p) => p.id === plId);
+    if (!targetPl) return;
+    const isDisc = Boolean(targetPl.isDiscover || targetPl.id === DISCOVER_PLAYLIST_ID);
+    showContextMenu(x, y, [
+      {
+        label: t("ctx.rename_pl"),
+        icon: "edit",
+        shortcut: "F2",
+        disabled: isDisc,
+        action: () => startRenamePlaylist(plId),
+      },
+      {
+        label: t("ctx.duplicate_pl"),
+        icon: "copy",
+        action: () => {
+          closePlaylistPicker();
+          duplicatePlaylist(plId);
+        },
+      },
+      {
+        label: t("ctx.export_pl"),
+        icon: "export",
+        action: () => {
+          closePlaylistPicker();
+          if (plId !== state.activePlaylistId) switchPlaylist(plId);
+          el.btnExportPl.click();
+        },
+      },
+      { sep: true },
+      {
+        label: t("ctx.delete_pl"),
+        icon: "trash",
+        danger: true,
+        disabled: !isDisc && getNormalPlaylists().length <= 1,
+        action: () => {
+          closePlaylistPicker();
+          deletePlaylistById(plId);
+        },
+      },
+    ]);
+  }
 
   let swallowAfterCtxDismiss = false;
   let swallowCtxTimer = null;

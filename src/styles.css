@@ -3249,7 +3249,7 @@ body {
 .ctx-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 10019;
+  z-index: 10023;
   background: transparent;
 }
 
@@ -3272,7 +3272,7 @@ body {
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 10020;
+  z-index: 10024;
   min-width: 196px;
   max-width: 248px;
   padding: 5px;
