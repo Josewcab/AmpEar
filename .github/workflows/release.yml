@@ -187,9 +187,17 @@ jobs:
           if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
           Compress-Archive -Path $pRoot -DestinationPath $zipPath -CompressionLevel Optimal
 
+          $authHeaders = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = "application/vnd.github+json" }
+          $assetsUrl = "https://api.github.com/repos/${{ github.repository }}/releases/$env:RELEASE_ID/assets"
+          $existing = Invoke-RestMethod -Method Get -Uri $assetsUrl -Headers $authHeaders | Where-Object { $_.name -eq $zipName }
+          foreach ($asset in $existing) {
+            Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/${{ github.repository }}/releases/assets/$($asset.id)" -Headers $authHeaders | Out-Null
+            Write-Host "Removed existing $zipName (id=$($asset.id)) before re-upload"
+          }
+
           $uploadUrl = "https://uploads.github.com/repos/${{ github.repository }}/releases/$env:RELEASE_ID/assets?name=$zipName"
           Invoke-RestMethod -Method Post -Uri $uploadUrl `
-            -Headers @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = "application/vnd.github+json" } `
+            -Headers $authHeaders `
             -ContentType "application/zip" `
             -InFile $zipPath | Out-Null
           Write-Host "Uploaded $zipName to Draft Release $env:RELEASE_ID"

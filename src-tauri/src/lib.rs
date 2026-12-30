@@ -1167,7 +1167,6 @@ fn import_local_audio(
     let encoded_name = request
         .headers()
         .get("x-ampear-filename")
-        .or_else(|| request.headers().get("x-wenvox-filename"))
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     let filename = percent_decode_utf8(encoded_name);

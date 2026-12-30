@@ -7265,7 +7265,7 @@
     setStatus(t("status.cleared"), "");
   });
 
-  // Export & Import shareable playlists (.ampear.json; also accepts legacy .wenvox.json)
+  // Export & Import shareable playlists (.ampear.json)
   function isSafeRemoteUrl(raw) {
     if (typeof raw !== "string" || raw.length === 0 || raw.length > 2048) return false;
     try {
@@ -7334,7 +7334,7 @@
           types: [
             {
               description: "Playlist de AmpEar",
-              accept: { "application/json": [".ampear.json", ".wenvox.json", ".json"] },
+              accept: { "application/json": [".ampear.json", ".json"] },
             },
           ],
         });
@@ -7421,7 +7421,7 @@
       const rawName =
         typeof parsed.name === "string" && parsed.name.trim()
           ? parsed.name.replace(/[\x00-\x1f]/g, " ").trim().slice(0, 48)
-          : file.name.replace(/\.(ampear|wenvox|wenamp|buenamp)\.json$/i, "").replace(/\.json$/i, "").slice(0, 48) || t("pl.imported_name");
+          : file.name.replace(/\.ampear\.json$/i, "").replace(/\.json$/i, "").slice(0, 48) || t("pl.imported_name");
 
       const newId = `pl-${Date.now()}`;
       const importedPl = { id: newId, name: rawName, isDiscover: false, lastAddedAt: 0, tracks: importedTracks };

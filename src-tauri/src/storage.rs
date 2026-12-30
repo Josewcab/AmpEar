@@ -13,7 +13,6 @@ use tauri::Manager;
 const MAX_STATE_BYTES: usize = 5 * 1024 * 1024;
 const MAX_PLAYLIST_FILE_BYTES: usize = 2 * 1024 * 1024;
 const PLAYLIST_FILE_EXT: &str = ".ampear.json";
-const LEGACY_PLAYLIST_FILE_EXT: &str = ".wenvox.json";
 const MAX_LOCAL_AUDIO_BYTES: usize = 150 * 1024 * 1024;
 pub const DEFAULT_UI_SCALE: f64 = 1.10;
 
@@ -237,17 +236,6 @@ pub fn resolve_project_dirs(app: &tauri::AppHandle) -> Result<ProjectDirs, Strin
             writable_base.join("skins")
         };
 
-        // One-time transparent migration from legacy `local.wenvox.player` data directory
-        if !is_portable && !data_dir.join("settings.json").exists() {
-            if let Some(parent) = writable_base.parent() {
-                let legacy_base = parent.join("local.wenvox.player");
-                if legacy_base.is_dir() && legacy_base != writable_base {
-                    copy_dir_contents_no_overwrite(&legacy_base.join("data"), &data_dir);
-                    copy_dir_contents_no_overwrite(&legacy_base.join("skins"), &user_skins_dir);
-                }
-            }
-        }
-
         for dir in [&data_dir, &media_dir, &user_skins_dir] {
             fs::create_dir_all(dir)
                 .map_err(|e| format!("No se pudo preparar directorio '{}': {}", dir.display(), e))?;
@@ -356,31 +344,6 @@ fn find_macos_homebrew_ytdlp() -> Option<PathBuf> {
 
 fn default_playlist_format() -> String {
     "ampear-playlist".to_string()
-}
-
-#[cfg(not(debug_assertions))]
-fn copy_dir_contents_no_overwrite(src: &Path, dst: &Path) {
-    if !src.is_dir() {
-        return;
-    }
-    if fs::create_dir_all(dst).is_err() {
-        return;
-    }
-    let Ok(entries) = fs::read_dir(src) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let Ok(ft) = entry.file_type() else { continue };
-        if ft.is_symlink() {
-            continue;
-        }
-        let target = dst.join(entry.file_name());
-        if ft.is_dir() {
-            copy_dir_contents_no_overwrite(&entry.path(), &target);
-        } else if ft.is_file() && !target.exists() {
-            let _ = fs::copy(entry.path(), target);
-        }
-    }
 }
 
 fn default_playlist_version() -> u32 {
@@ -566,16 +529,10 @@ fn load_playlists_from_dir(playlists_dir: &Path, order: &[String]) -> Vec<SavedP
             continue;
         }
         let fname = entry.file_name().to_string_lossy().to_string();
-        let matched_ext = if fname.ends_with(PLAYLIST_FILE_EXT) {
-            Some(PLAYLIST_FILE_EXT)
-        } else if fname.ends_with(LEGACY_PLAYLIST_FILE_EXT) {
-            Some(LEGACY_PLAYLIST_FILE_EXT)
-        } else {
-            None
-        };
-        let Some(ext) = matched_ext else {
+        if !fname.ends_with(PLAYLIST_FILE_EXT) {
             continue;
-        };
+        }
+        let ext = PLAYLIST_FILE_EXT;
         if !is_safe_filename(&fname) {
             continue;
         }
@@ -727,7 +684,7 @@ pub fn load_saved_state(dirs: &ProjectDirs) -> Result<SavedState, String> {
         return Ok(legacy);
     }
 
-    // Even without settings.json, pick up any manually dropped `.ampear.json` / legacy `.wenvox.json` files in `data/playlists/`
+    // Even without settings.json, pick up any manually dropped `.ampear.json` files in `data/playlists/`
     if playlists_dir.is_dir() {
         let dropped = load_playlists_from_dir(&playlists_dir, &[]);
         if !dropped.is_empty() {
@@ -782,7 +739,7 @@ pub fn save_saved_state(dirs: &ProjectDirs, state: &SavedState) -> Result<(), St
         write_atomic_no_symlink(&canon_pl_dir, &filename, &bytes)?;
     }
 
-    // Remove stale `.ampear.json` and migrated legacy `.wenvox.json` files belonging to renamed or deleted playlists
+    // Remove stale `.ampear.json` files belonging to renamed or deleted playlists
     if let Ok(entries) = fs::read_dir(&canon_pl_dir) {
         for entry in entries.flatten() {
             let Ok(ft) = entry.file_type() else { continue };
@@ -790,9 +747,7 @@ pub fn save_saved_state(dirs: &ProjectDirs, state: &SavedState) -> Result<(), St
                 continue;
             }
             let fname = entry.file_name().to_string_lossy().to_string();
-            let is_pl_file =
-                fname.ends_with(PLAYLIST_FILE_EXT) || fname.ends_with(LEGACY_PLAYLIST_FILE_EXT);
-            if is_pl_file
+            if fname.ends_with(PLAYLIST_FILE_EXT)
                 && is_safe_filename(&fname)
                 && !written_lower.contains(&fname.to_lowercase())
             {
@@ -1226,9 +1181,9 @@ mod tests {
         // Discover stays ephemeral in settings.json, NOT cluttering data/playlists/
         assert!(!pl_dir.join("Descubrir.ampear.json").exists());
 
-        // Drop an external legacy `.wenvox.json` (no id field) into data/playlists/ to verify backward compatibility
+        // Drop an external `.ampear.json` (no id field) into data/playlists/ to verify drop-in discovery
         fs::write(
-            pl_dir.join("Amigos.wenvox.json"),
+            pl_dir.join("Amigos.ampear.json"),
             r#"{"name":"Mix Amigos","tracks":[]}"#,
         )
         .unwrap();
