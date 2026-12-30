@@ -1,8 +1,10 @@
+use sha2::{Digest, Sha256};
 use std::collections::hash_map::RandomState;
 use std::fs;
 use std::hash::{BuildHasher, Hasher};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 use url::Url;
 
 const MAX_URL_LEN: usize = 2048;
@@ -11,13 +13,25 @@ const MAX_SKIN_PACK_CSS_BYTES: usize = 256 * 1024;
 pub const MAX_SKIN_ASSET_BYTES: u64 = 4 * 1024 * 1024;
 
 pub fn generate_session_token() -> String {
-    let mut out = String::with_capacity(64);
-    for i in 0u64..4 {
+    let mut sha = Sha256::new();
+    let pid = std::process::id();
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    sha.update(pid.to_le_bytes());
+    sha.update(nanos.to_le_bytes());
+    for i in 0u64..8 {
         let state = RandomState::new();
         let mut hasher = state.build_hasher();
         hasher.write_u64(i);
-        hasher.write_u32(std::process::id());
-        out.push_str(&format!("{:016x}", hasher.finish()));
+        hasher.write_u32(pid);
+        sha.update(hasher.finish().to_le_bytes());
+    }
+    let digest = sha.finalize();
+    let mut out = String::with_capacity(64);
+    for b in digest {
+        out.push_str(&format!("{:02x}", b));
     }
     out
 }
@@ -180,11 +194,63 @@ pub fn safe_resolve_inside(base_dir: &Path, filename: &str) -> Result<PathBuf, S
     Ok(canon_target)
 }
 
+/// Decodes CSS backslash escapes (e.g. `\40 import`, `u\72 l(`, `\75\72\6c(`) into a lowercase
+/// inspection string so obfuscated forbidden tokens cannot bypass CSS policy checks, while
+/// keeping legitimate Unicode escapes like `content: "\25B6"` working untouched.
+fn decode_css_escapes_for_check(css: &str) -> String {
+    let chars: Vec<char> = css.chars().collect();
+    let mut out = String::with_capacity(css.len());
+    let mut i = 0usize;
+    while i < chars.len() {
+        if chars[i] == '\\' && i + 1 < chars.len() {
+            let next = chars[i + 1];
+            if next == '\n' || next == '\r' || next == '\x0c' {
+                // Escaped newline (line continuation) in CSS
+                i += 2;
+                if next == '\r' && i < chars.len() && chars[i] == '\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            if next.is_ascii_hexdigit() {
+                let mut val: u32 = 0;
+                let mut j = i + 1;
+                let mut count = 0;
+                while j < chars.len() && count < 6 && chars[j].is_ascii_hexdigit() {
+                    val = (val << 4) | chars[j].to_digit(16).unwrap_or(0);
+                    j += 1;
+                    count += 1;
+                }
+                // CSS consumes a single optional whitespace after a hex escape
+                if j < chars.len() && matches!(chars[j], ' ' | '\t' | '\n' | '\r' | '\x0c') {
+                    if chars[j] == '\r' && j + 1 < chars.len() && chars[j + 1] == '\n' {
+                        j += 2;
+                    } else {
+                        j += 1;
+                    }
+                }
+                if let Some(decoded) = char::from_u32(val).filter(|&c| c != '\0') {
+                    out.push(decoded.to_ascii_lowercase());
+                }
+                i = j;
+                continue;
+            }
+            // Non-hex escaped character (e.g. `u\rl(`)
+            out.push(next.to_ascii_lowercase());
+            i += 2;
+            continue;
+        }
+        out.push(chars[i].to_ascii_lowercase());
+        i += 1;
+    }
+    out
+}
+
 pub fn validate_skin_css(css: &str) -> Result<String, String> {
     if css.len() > MAX_SKIN_BYTES {
         return Err("La skin supera el tamaño máximo permitido (64 KB).".to_string());
     }
-    let lower = css.to_ascii_lowercase();
+    let normalized = decode_css_escapes_for_check(css);
     let forbidden_tokens = [
         "@import",
         "url(",
@@ -195,7 +261,7 @@ pub fn validate_skin_css(css: &str) -> Result<String, String> {
         "-moz-binding",
     ];
     for token in forbidden_tokens {
-        if lower.contains(token) {
+        if normalized.contains(token) {
             return Err(format!(
                 "Skin bloqueada por política de seguridad: contiene '{}'.",
                 token
@@ -333,7 +399,7 @@ pub fn validate_and_rewrite_skin_pack_css(
     if css.len() > MAX_SKIN_PACK_CSS_BYTES {
         return Err("La skin supera el tamaño máximo permitido (256 KB de CSS).".to_string());
     }
-    let lower = css.to_ascii_lowercase();
+    let normalized_all = decode_css_escapes_for_check(css);
     let forbidden_tokens = [
         "@import",
         "expression(",
@@ -343,7 +409,7 @@ pub fn validate_and_rewrite_skin_pack_css(
         "-moz-binding",
     ];
     for token in forbidden_tokens {
-        if lower.contains(token) {
+        if normalized_all.contains(token) {
             return Err(format!(
                 "Skin bloqueada por política de seguridad: contiene '{}'.",
                 token
@@ -353,6 +419,7 @@ pub fn validate_and_rewrite_skin_pack_css(
 
     let bytes = css.as_bytes();
     let mut out = String::with_capacity(css.len() + 256);
+    let mut non_url_non_comment = String::with_capacity(css.len());
     let mut i = 0usize;
 
     while i < bytes.len() {
@@ -404,7 +471,14 @@ pub fn validate_and_rewrite_skin_pack_css(
 
         let ch = css[i..].chars().next().unwrap();
         out.push(ch);
+        non_url_non_comment.push(ch);
         i += ch.len_utf8();
+    }
+
+    // Block obfuscated CSS-escaped `url(` (e.g. `u\72 l(...)` or `\75\72\6c(...)`) that bypassed
+    // the literal scanner above.
+    if decode_css_escapes_for_check(&non_url_non_comment).contains("url(") {
+        return Err("Skin bloqueada por política de seguridad: expresión url() ofuscada.".to_string());
     }
 
     Ok(out)
@@ -537,6 +611,27 @@ mod tests {
             "http://127.0.0.1:4321/skin/tok/zerg-amp"
         )
         .is_err());
+
+        // Block CSS escape obfuscation (`\40 import`, `u\72 l(...)`), while allowing safe Unicode escapes
+        assert!(validate_skin_css(r"\40 import 'https://evil.example/x.css';").is_err());
+        assert!(validate_skin_css(r".a { background: u\72 l(https://evil.example/x.png); }").is_err());
+        assert!(validate_skin_css(r#".a::before { content: "\25B6"; }"#).is_ok());
+        assert!(validate_and_rewrite_skin_pack_css(
+            r".a { background: u\72 l(https://evil.example/x.png); }",
+            &dir,
+            "http://127.0.0.1:4321/skin/tok/zerg-amp"
+        )
+        .is_err());
+        assert!(validate_and_rewrite_skin_pack_css(
+            r#".a::before { content: "\25B6"; background: url('./assets/bg.png'); }"#,
+            &dir,
+            "http://127.0.0.1:4321/skin/tok/zerg-amp"
+        )
+        .is_ok());
+
+        let tok = generate_session_token();
+        assert_eq!(tok.len(), 64);
+        assert!(tok.chars().all(|c| c.is_ascii_hexdigit()));
 
         let _ = fs::remove_dir_all(&dir);
     }

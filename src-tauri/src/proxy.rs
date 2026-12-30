@@ -251,14 +251,28 @@ fn urlencoding_segment(input: &str) -> String {
     out
 }
 
-fn allowed_cors_origin(req_headers: &HeaderMap) -> Option<HeaderValue> {
-    let origin = req_headers.get(header::ORIGIN)?.to_str().ok()?;
+fn is_allowed_cors_origin_str(origin: &str) -> bool {
     if origin == "http://tauri.localhost"
         || origin == "https://tauri.localhost"
         || origin == "tauri://localhost"
-        || origin.starts_with("http://127.0.0.1:")
-        || origin.starts_with("http://localhost:")
     {
+        return true;
+    }
+    let Ok(parsed) = Url::parse(origin) else {
+        return false;
+    };
+    parsed.scheme() == "http"
+        && matches!(parsed.host_str(), Some("127.0.0.1" | "localhost"))
+        && parsed.username().is_empty()
+        && parsed.password().is_none()
+        && parsed.path() == "/"
+        && parsed.query().is_none()
+        && parsed.fragment().is_none()
+}
+
+fn allowed_cors_origin(req_headers: &HeaderMap) -> Option<HeaderValue> {
+    let origin = req_headers.get(header::ORIGIN)?.to_str().ok()?;
+    if is_allowed_cors_origin_str(origin) {
         HeaderValue::from_str(origin).ok()
     } else {
         None
@@ -585,21 +599,25 @@ async fn handle_local_file(
         }
     }
 
-    let Ok(bytes) = tokio::fs::read(&path).await else {
-        return Response::builder()
-            .status(StatusCode::INTERNAL_SERVER_ERROR)
-            .body(Body::empty())
-            .unwrap();
-    };
+    let stream = futures_util::stream::try_unfold(file, |mut f| async move {
+        let mut chunk = vec![0u8; 64 * 1024];
+        let n = f.read(&mut chunk).await?;
+        if n == 0 {
+            Ok::<_, std::io::Error>(None)
+        } else {
+            chunk.truncate(n);
+            Ok(Some((chunk, f)))
+        }
+    });
 
     let mut builder = Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, mime)
         .header(header::ACCEPT_RANGES, "bytes")
-        .header(header::CONTENT_LENGTH, bytes.len())
+        .header(header::CONTENT_LENGTH, total_len)
         .header(header::CACHE_CONTROL, "no-store");
     builder = apply_cors_headers(builder, &req_headers);
-    builder.body(Body::from(bytes)).unwrap()
+    builder.body(Body::from_stream(stream)).unwrap()
 }
 
 async fn handle_skin_asset(
@@ -701,4 +719,24 @@ fn parse_byte_range(range: &str, total: u64) -> Option<(u64, u64)> {
         return None;
     }
     Some((start, end))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allows_only_strict_local_cors_origins() {
+        assert!(is_allowed_cors_origin_str("http://tauri.localhost"));
+        assert!(is_allowed_cors_origin_str("https://tauri.localhost"));
+        assert!(is_allowed_cors_origin_str("tauri://localhost"));
+        assert!(is_allowed_cors_origin_str("http://127.0.0.1:1420"));
+        assert!(is_allowed_cors_origin_str("http://localhost:3000"));
+
+        assert!(!is_allowed_cors_origin_str("http://localhost:80.evil.com"));
+        assert!(!is_allowed_cors_origin_str("http://127.0.0.1:80.evil.com"));
+        assert!(!is_allowed_cors_origin_str("http://localhost.evil.com:3000"));
+        assert!(!is_allowed_cors_origin_str("https://evil.com"));
+        assert!(!is_allowed_cors_origin_str("http://user@127.0.0.1:1420"));
+    }
 }

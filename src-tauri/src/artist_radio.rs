@@ -2265,12 +2265,15 @@ fn now_unix_secs() -> u64 {
 /// saved 50-artist pool into RAM so reopening AmpEar resumes the same radio in 0ms without
 /// recalculating `SeedAnchoredGraph`.
 pub fn init_persistent_pool_dir(data_dir: &Path, perf: &PerfLogger) {
-    let pool_path = data_dir.join(PERSISTED_POOL_FILENAME);
-    let _ = persistent_pool_path_slot().set(pool_path.clone());
-    let Ok(meta) = fs::metadata(&pool_path) else {
+    let Ok(canon_data) = fs::canonicalize(data_dir) else {
         return;
     };
-    if !meta.is_file() || meta.len() > PERSISTED_POOL_MAX_BYTES {
+    let pool_path = canon_data.join(PERSISTED_POOL_FILENAME);
+    let _ = persistent_pool_path_slot().set(pool_path.clone());
+    let Ok(meta) = fs::symlink_metadata(&pool_path) else {
+        return;
+    };
+    if meta.file_type().is_symlink() || !meta.is_file() || meta.len() > PERSISTED_POOL_MAX_BYTES {
         return;
     }
     let Ok(raw) = fs::read_to_string(&pool_path) else {
@@ -2358,6 +2361,13 @@ fn persist_discover_pool_to_disk(pool_key: &str, pool: &ArtistPoolState) {
         return;
     };
     let tmp_path = pool_path.with_extension("json.tmp");
+    for p in [pool_path.as_path(), tmp_path.as_path()] {
+        if let Ok(meta) = fs::symlink_metadata(p) {
+            if meta.file_type().is_symlink() {
+                return;
+            }
+        }
+    }
     if fs::write(&tmp_path, &bytes).is_ok() {
         if fs::rename(&tmp_path, pool_path).is_err() {
             let _ = fs::remove_file(pool_path);
@@ -2370,6 +2380,11 @@ fn persist_discover_pool_to_disk(pool_key: &str, pool: &ArtistPoolState) {
 /// Discover playlist or starts a completely new Discover station).
 pub fn clear_persistent_discover_pool() {
     if let Some(pool_path) = persistent_pool_path_slot().get() {
+        if let Ok(meta) = fs::symlink_metadata(pool_path) {
+            if meta.file_type().is_symlink() {
+                return;
+            }
+        }
         let _ = fs::remove_file(pool_path);
     }
 }

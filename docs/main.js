@@ -748,10 +748,11 @@
         if (pill) pill.textContent = data.tag_name;
       }
       const assets = Array.isArray(data.assets) ? data.assets : [];
+      const officialPrefix = `https://github.com/${REPO}/releases/download/`;
       for (const a of assets) {
         const name = String(a.name || "").toLowerCase();
-        const url = a.browser_download_url;
-        if (!url) continue;
+        const url = typeof a.browser_download_url === "string" ? a.browser_download_url : "";
+        if (!url.startsWith(officialPrefix)) continue;
         if (name.endsWith("-setup.exe") || (name.endsWith(".exe") && !name.includes("portable"))) {
           releaseAssets.winExe = url;
         } else if (name.includes("portable") && name.endsWith(".zip")) {

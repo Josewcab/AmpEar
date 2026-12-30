@@ -385,16 +385,35 @@ async fn install_app_update(
     app.restart();
 }
 
-#[tauri::command]
-fn open_official_release_url(url: String) -> Result<(), String> {
-    let trimmed = url.trim();
-    if !trimmed.starts_with("https://github.com/Josewcab/AmpEar/releases") {
-        return Err("URL de descarga fuera del repositorio oficial de AmpEar.".to_string());
+fn validate_official_release_url(raw: &str) -> Result<url::Url, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > 512
+        || trimmed
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>'))
+    {
+        return Err("URL de release no válida.".to_string());
     }
     let parsed = url::Url::parse(trimmed).map_err(|_| "URL de release no válida.".to_string())?;
-    if parsed.scheme() != "https" || parsed.host_str() != Some("github.com") {
+    if parsed.scheme() != "https"
+        || parsed.host_str() != Some("github.com")
+        || parsed.port().is_some()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+    {
         return Err("URL de release no permitida.".to_string());
     }
+    let path = parsed.path();
+    if path != "/Josewcab/AmpEar/releases" && !path.starts_with("/Josewcab/AmpEar/releases/") {
+        return Err("URL de descarga fuera del repositorio oficial de AmpEar.".to_string());
+    }
+    Ok(parsed)
+}
+
+#[tauri::command]
+fn open_official_release_url(url: String) -> Result<(), String> {
+    let parsed = validate_official_release_url(&url)?;
 
     #[cfg(target_os = "windows")]
     {
@@ -1318,5 +1337,30 @@ mod tests {
         );
         assert_eq!(detect_temp_limit("HTTP Error 403: Forbidden"), None);
         assert_eq!(detect_policy_issue("Connection reset by peer"), None);
+    }
+
+    #[test]
+    fn validates_official_release_url_and_blocks_dotdot_traversal() {
+        assert!(validate_official_release_url("https://github.com/Josewcab/AmpEar/releases").is_ok());
+        assert!(validate_official_release_url(
+            "https://github.com/Josewcab/AmpEar/releases/tag/v1.0.0"
+        )
+        .is_ok());
+        assert!(validate_official_release_url(
+            "https://github.com/Josewcab/AmpEar/releases/../../../evil/repo"
+        )
+        .is_err());
+        assert!(validate_official_release_url(
+            "https://github.com/Josewcab/AmpEar/releases-evil/tag/v1"
+        )
+        .is_err());
+        assert!(validate_official_release_url(
+            "https://user@github.com/Josewcab/AmpEar/releases"
+        )
+        .is_err());
+        assert!(validate_official_release_url(
+            "https://github.com:444/Josewcab/AmpEar/releases"
+        )
+        .is_err());
     }
 }

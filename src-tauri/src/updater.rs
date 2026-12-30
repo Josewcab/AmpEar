@@ -21,7 +21,6 @@ const DENO_RELEASE_API: &str = "https://api.github.com/repos/denoland/deno/relea
 const DENO_REPO_PREFIX: &str = "https://github.com/denoland/deno/releases/download/";
 /// Strictly official AmpEar GitHub Releases API endpoint (app update check / fallback).
 const AMPEAR_RELEASE_API: &str = "https://api.github.com/repos/Josewcab/AmpEar/releases/latest";
-const AMPEAR_RELEASE_URL_PREFIX: &str = "https://github.com/Josewcab/AmpEar/releases/";
 
 const MAX_CHECKSUMS_BYTES: usize = 512 * 1024;
 const MAX_BINARY_BYTES: u64 = 50 * 1024 * 1024;
@@ -1115,9 +1114,18 @@ pub async fn check_official_app_release_fallback(
     let html_url = json
         .get("html_url")
         .and_then(|v| v.as_str())
-        .filter(|u| u.starts_with(AMPEAR_RELEASE_URL_PREFIX))
-        .unwrap_or("https://github.com/Josewcab/AmpEar/releases")
-        .to_string();
+        .and_then(|raw| Url::parse(raw.trim()).ok())
+        .filter(|parsed| {
+            parsed.scheme() == "https"
+                && parsed.host_str() == Some("github.com")
+                && parsed.port().is_none()
+                && parsed.username().is_empty()
+                && parsed.password().is_none()
+                && (parsed.path() == "/Josewcab/AmpEar/releases"
+                    || parsed.path().starts_with("/Josewcab/AmpEar/releases/"))
+        })
+        .map(|u| u.to_string())
+        .unwrap_or_else(|| "https://github.com/Josewcab/AmpEar/releases".to_string());
 
     let notes = json
         .get("body")
